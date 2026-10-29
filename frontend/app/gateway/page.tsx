@@ -17,6 +17,7 @@ import {
   type GatewayBurnIntent
 } from "@/lib/contracts";
 import {useAppSnapshot} from "@/hooks/useAppSnapshot";
+import {userFacingPaymentError} from "@/lib/user-errors";
 
 type GatewayBalances = {
   token: string;
@@ -140,7 +141,7 @@ export default function GatewayPage() {
     try {
       await switchToChain(target);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Network switch failed");
+      toast.error(userFacingPaymentError(error, "Network switch failed. Select the network in your wallet."));
     }
   }
 
@@ -175,7 +176,7 @@ export default function GatewayPage() {
       setAmount("0");
       toast.success(txToast("Gateway deposit confirmed", result.depositHash, activeChainId), {id: toastId});
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Gateway deposit failed", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Gateway deposit failed. Check your USDC balance and try again."), {id: toastId});
     } finally {
       setPending(false);
     }
@@ -489,7 +490,7 @@ function gatewayTransferError(error: unknown) {
     return "Gateway could not prepare this transfer. Refresh the estimate and try again.";
   }
   if (/Gateway.*(failed|unavailable|error)/i.test(message)) return "Gateway could not complete this transfer right now. Please try again.";
-  return message || "Gateway transfer failed";
+  return userFacingPaymentError(error, "Gateway transfer failed. Check the route and wallet balance, then try again.");
 }
 
 function randomBytes32() {

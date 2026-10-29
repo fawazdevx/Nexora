@@ -10,7 +10,7 @@ function envChainId(value: string | undefined, fallback: number) {
 export const arcTestnet = {
   id: envChainId(import.meta.env.VITE_ARC_CHAIN_ID, 5042002),
   name: import.meta.env.VITE_CHAIN_NAME ?? "Arc Testnet",
-  rpcUrl: import.meta.env.VITE_ARC_RPC_URL ?? "https://rpc.testnet.arc.network",
+  rpcUrl: import.meta.env.VITE_ARC_RPC_URL ?? "https://rpc.testnet.arc.io",
   explorerUrl: import.meta.env.VITE_ARC_EXPLORER_URL ?? "https://testnet.arcscan.app",
   arcNamesRegistry:
     import.meta.env.VITE_ARC_NAMES_REGISTRY_ADDRESS ??

@@ -202,13 +202,13 @@ export function BotchainPaymentPanel() {
         void refreshReadiness(address);
       } else {
         const reason = typeof settle.errorReason === "string" ? settle.errorReason : "The BOT Chain payment was not settled.";
-        toast.error(reason, {id: toastId});
+        toast.error(userFacingPaymentError(reason, "The BOT Chain payment was not settled."), {id: toastId});
       }
     } catch (error) {
       const message = userFacingPaymentError(error, "The BOT Chain payment could not be completed.");
       setResult({error: message});
       setStatus({label: "Error", tone: "error"});
-      toast.error(message, {id: toastId});
+      toast.error(userFacingPaymentError(message, "The BOT Chain payment could not be completed."), {id: toastId});
     } finally {
       setStep("idle");
     }

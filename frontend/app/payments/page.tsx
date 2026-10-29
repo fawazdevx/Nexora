@@ -9,6 +9,7 @@ import {apiPost, type AppSnapshot} from "@/lib/api";
 import {shortAddress} from "@/lib/arc";
 import {formatTimestamp} from "@/lib/time";
 import {useAppSnapshot} from "@/hooks/useAppSnapshot";
+import {userFacingPaymentError} from "@/lib/user-errors";
 
 type Snapshot = AppSnapshot;
 type PaymentIntent = Snapshot["paymentIntents"][number];
@@ -148,7 +149,7 @@ function IntentCard({intent, operatorAddress, onChanged}: {intent: PaymentIntent
       await onChanged();
       toast.success(action === "execute" ? "Payment executed and receipt saved." : action === "approve" ? "Payment approved." : "Payment rejected.", {id: toastId});
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Payment action failed", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Payment action failed. Check its status and try again."), {id: toastId});
     } finally {
       setBusy(null);
     }

@@ -7,6 +7,7 @@ import {StatMetric} from "@/components/StatMetric";
 import {EmptyState} from "@/components/EmptyState";
 import {AgentPicker} from "@/components/AgentPicker";
 import {AgentAvatar} from "@/components/AgentAvatar";
+import {userFacingPaymentError} from "@/lib/user-errors";
 import {apiGet, apiPost} from "@/lib/api";
 import {navigateTo} from "@/lib/router";
 import {arcTestnet, marketplaceSettlementChains, shortAddress, supportedChains, switchToChain} from "@/lib/arc";
@@ -2086,12 +2087,12 @@ function isRetryableSettlementError(error: unknown) {
 }
 
 function marketplaceErrorMessage(error: unknown) {
-  const message = error instanceof Error ? error.message : "Service purchase failed.";
+  const message = error instanceof Error ? error.message : "";
   if (/Nexora could not complete this request|Nexora cannot connect right now/i.test(message)) {
     return "Circle is taking longer than usual to confirm this payment. Wait a few seconds and try again.";
   }
   if (/Expected bytes|AbiEncoding|Version:\s*viem|invalid.*(bytes|address)|execution reverted/i.test(message)) {
     return "The Marketplace payment could not be prepared on the selected route. Verify the wallet network and service route, then try again.";
   }
-  return message;
+  return userFacingPaymentError(error, "Service purchase failed. Check the selected wallet and policy, then try again.");
 }

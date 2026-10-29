@@ -14,6 +14,7 @@ import {timeAgo} from "@/lib/time";
 import {useAppSnapshot} from "@/hooks/useAppSnapshot";
 import {navigateTo} from "@/lib/router";
 import {PlanSubscriptionCard} from "@/components/PlanSubscriptionCard";
+import {userFacingPaymentError} from "@/lib/user-errors";
 import {fundAgentWalletUsdc, readAgentChainBalances} from "@/lib/contracts";
 
 type Agent = NonNullable<ReturnType<typeof useAppSnapshot>["data"]>["agents"][number];
@@ -65,7 +66,7 @@ export default function AgentsPage() {
       await snapshot.refetch();
       toast.success(`Agent wallet created for ${arcName ?? shortAddress(address)} · ${result.circleWalletStatus}`, {id: toastId});
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Agent wallet creation failed", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Agent wallet creation failed. Try again shortly."), {id: toastId});
     } finally {
       setCreating(false);
     }
@@ -189,7 +190,7 @@ function AgentCard({agent}: {agent: Agent}) {
       }
       window.location.reload();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not add chain wallets", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Could not add the selected chain wallets. Try again shortly."), {id: toastId});
     } finally {
       setBackfilling(false);
     }
@@ -337,7 +338,7 @@ function AgentFundingControls({agent}: {agent: Agent}) {
     try {
       setBalances(await readAgentChainBalances(selectedWallet.address, selectedWallet.chainId));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not read agent balance");
+      toast.error(userFacingPaymentError(error, "Could not load the agent balance. Try again shortly."));
     } finally {
       setChecking(false);
     }
@@ -372,7 +373,7 @@ function AgentFundingControls({agent}: {agent: Agent}) {
         {id: toastId}
       );
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Agent funding failed", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Agent funding failed. Check the wallet balance and try again."), {id: toastId});
     } finally {
       setFunding(false);
     }

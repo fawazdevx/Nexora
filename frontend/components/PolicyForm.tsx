@@ -23,6 +23,7 @@ import {completePolicySave} from "@/lib/policy-save";
 import {AgentPicker} from "@/components/AgentPicker";
 import {AgentAvatar} from "@/components/AgentAvatar";
 import {useAppSnapshot} from "@/hooks/useAppSnapshot";
+import {userFacingPaymentError} from "@/lib/user-errors";
 import {PlanSubscriptionCard} from "@/components/PlanSubscriptionCard";
 import {PolicySimulationPanel} from "@/components/PolicySimulationPanel";
 
@@ -295,7 +296,7 @@ export function PolicyForm({
       toast.success(`Copied policy to ${targets.length} agent${targets.length > 1 ? "s" : ""} (app-level).`, {id: toastId});
       setShowCopyChooser(false);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Copy failed", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Copy failed."), {id: toastId});
     } finally {
       setCopying(false);
     }
@@ -419,7 +420,7 @@ export function PolicyForm({
       await snapshot.refetch();
       toast.success(txHash ? `${isBotPolicy ? "EOA" : "Agent"} policy saved on-chain` : "App-level policy saved", {id: toastId});
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Policy update failed", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Policy update failed. Check the settings and try again."), {id: toastId});
     } finally {
       setSaving(false);
     }

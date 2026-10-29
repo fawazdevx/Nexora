@@ -24,6 +24,7 @@ import toast from "react-hot-toast";
 import {AgentPicker} from "@/components/AgentPicker";
 import {EmptyState} from "@/components/EmptyState";
 import {PageHeader} from "@/components/PageHeader";
+import {userFacingPaymentError} from "@/lib/user-errors";
 import {StatMetric} from "@/components/StatMetric";
 import {apiGet, apiPost} from "@/lib/api";
 import {shortAddress} from "@/lib/arc";
@@ -324,7 +325,7 @@ export default function CircleMarketplacePage() {
       return;
     }
     if (!data.ok) {
-      toast.error(data.error);
+      toast.error(userFacingPaymentError(data.error, "Payment review failed. Check the request and try again."));
       setDetailTab("request");
       return;
     }
@@ -1485,7 +1486,7 @@ function circleUiMessage(error: unknown, fallback: string) {
   const message = typeof error === "string" ? error : error instanceof Error ? error.message : "";
   if (!message) return fallback;
   if (isInternalCircleMessage(message)) return fallback;
-  return message;
+  return userFacingPaymentError(error, fallback);
 }
 
 function circleNetworkLabel(network: string) {

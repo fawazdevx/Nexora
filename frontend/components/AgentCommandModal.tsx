@@ -10,6 +10,7 @@ import {apiPost, type AppSnapshot} from "@/lib/api";
 import {shortAddress} from "@/lib/arc";
 import {writeAgentPolicy} from "@/lib/contracts";
 import {useAppSnapshot} from "@/hooks/useAppSnapshot";
+import {userFacingPaymentError} from "@/lib/user-errors";
 
 type Agent = AppSnapshot["agents"][number];
 type Service = AppSnapshot["services"][number];
@@ -212,7 +213,7 @@ export function AgentCommandModal({open, selectedAgentId, onClose, onSelectAgent
       await snapshot.refetch();
       toast.success(txHash ? "Policy saved on-chain. Service allowlist saved in Nexora without extra signatures." : "Command plan saved.", {id: toastId});
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Command execution failed", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Command could not be completed. Check the agent and policy, then try again."), {id: toastId});
     } finally {
       setExecuting(false);
     }

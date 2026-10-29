@@ -1,9 +1,11 @@
 import {useEffect, useState} from "react";
 import toast from "react-hot-toast";
-import {BarChart3, Bot, Copy, ExternalLink, Landmark, ReceiptText, ShieldCheck, WalletCards} from "lucide-react";
+import {useAccount, useSignMessage} from "wagmi";
+import {BarChart3, Bot, Copy, Download, ExternalLink, Landmark, Loader2, ReceiptText, ShieldCheck, WalletCards} from "lucide-react";
 import {PageHeader} from "@/components/PageHeader";
-import {apiGet} from "@/lib/api";
+import {apiGet, apiPost, apiUrlFor} from "@/lib/api";
 import {arcTestnet, shortAddress} from "@/lib/arc";
+import {userFacingPaymentError} from "@/lib/user-errors";
 
 type RevenueDashboard = {
   treasury?: string;
@@ -29,6 +31,15 @@ type RevenueDashboard = {
     bookedPlanVolumeUsdc?: number;
     developerAnalyticsRevenueUsdc?: number;
     premiumAutomationRevenueUsdc?: number;
+    enterprisePolicyRevenueUsdc?: number;
+    verifiedBuilderRevenueUsdc?: number;
+    sdkSettlementFeesUsdc?: number;
+    sdkSettlementGrossUsdc?: number;
+    hostedFacilitatorUsageCount?: number;
+    swapFeesUsdc?: number;
+    listingFeesUsdc?: number;
+    receiptExportUsageCount?: number;
+    whiteLabelSetupRevenueUsdc?: number;
     settledPayments: number;
     onchainMarketplaceSettlements?: number;
     onchainEscrowReleases?: number;
@@ -50,9 +61,12 @@ type RevenueDashboard = {
 };
 
 export default function RevenuePage() {
+  const {address} = useAccount();
+  const {signMessageAsync} = useSignMessage();
   const [dashboard, setDashboard] = useState<RevenueDashboard | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -76,6 +90,41 @@ export default function RevenuePage() {
   }, []);
 
   const summary = dashboard?.summary;
+
+  async function exportCsv(kind: "revenue" | "receipts" | "indexer") {
+    if (!address) {
+      toast.error("Connect your wallet before exporting reports.");
+      return;
+    }
+    const endpoint = kind === "revenue"
+      ? "/api/revenue/export.csv"
+      : kind === "receipts"
+        ? "/api/receipts/export.csv"
+        : "/api/indexer/events/export.csv";
+    const filename = kind === "revenue"
+      ? "nexora-revenue.csv"
+      : kind === "receipts"
+        ? "nexora-receipts.csv"
+        : "nexora-indexer-events.csv";
+    setExporting(kind);
+    try {
+      const token = await revenueAuthToken(address, signMessageAsync);
+      const response = await fetch(apiUrlFor(`${endpoint}?operator=${encodeURIComponent(address)}`), {
+        headers: {authorization: `Bearer ${token}`}
+      });
+      const text = await response.text();
+      if (!response.ok) throw new Error(csvErrorMessage(text, response.status));
+      downloadText(filename, text);
+      toast.success(`${filename} downloaded.`);
+    } catch (exportError) {
+      if (exportError instanceof Error && /authentication required/i.test(exportError.message)) {
+        clearRevenueAuthToken(address);
+      }
+      toast.error(userFacingPaymentError(exportError, "Export failed. Try again shortly."));
+    } finally {
+      setExporting(null);
+    }
+  }
 
   if (loading && !dashboard) {
     return (
@@ -117,6 +166,13 @@ export default function RevenuePage() {
         kicker="Treasury"
         title="Revenue dashboard"
         description="Track collected treasury fees separately from gross marketplace volume and booked plan activity."
+        action={
+          <div className="flex flex-wrap gap-2">
+            <ExportButton label="Revenue CSV" busy={exporting === "revenue"} onClick={() => void exportCsv("revenue")} />
+            <ExportButton label="Receipts CSV" busy={exporting === "receipts"} onClick={() => void exportCsv("receipts")} />
+            <ExportButton label="Indexer CSV" busy={exporting === "indexer"} onClick={() => void exportCsv("indexer")} />
+          </div>
+        }
       />
 
       {error ? (
@@ -131,8 +187,13 @@ export default function RevenuePage() {
         <RevenueMetric icon={<WalletCards size={18} />} label="Treasury balance" value={dashboard?.treasuryBalance?.available ? usd(dashboard.treasuryBalance.balanceUsdc) : "Unavailable"} detail="on-chain USDC balance" />
         <RevenueMetric icon={<ReceiptText size={18} />} label="Marketplace fees" value={usd(summary?.marketplaceFeesUsdc)} detail={`${summary?.settledPayments ?? 0} settled payments`} />
         <RevenueMetric icon={<ShieldCheck size={18} />} label="Escrow fees" value={usd(summary?.escrowFeesUsdc)} detail="released work agreements" />
+        <RevenueMetric icon={<ReceiptText size={18} />} label="SDK settlement fees" value={usd(summary?.sdkSettlementFeesUsdc)} detail={`${usd(summary?.sdkSettlementGrossUsdc)} gross processed`} />
+        <RevenueMetric icon={<BarChart3 size={18} />} label="Swap fees" value={usd(summary?.swapFeesUsdc)} detail="only routes with collected fee evidence" />
+        <RevenueMetric icon={<Landmark size={18} />} label="Listing fees" value={usd(summary?.listingFeesUsdc)} detail="verified builder and featured listing revenue" />
         <RevenueMetric icon={<BarChart3 size={18} />} label="Analytics plans" value={usd(summary?.developerAnalyticsRevenueUsdc)} detail="monthly developer analytics" />
         <RevenueMetric icon={<Bot size={18} />} label="Automation plans" value={usd(summary?.premiumAutomationRevenueUsdc)} detail="monthly premium agents" />
+        <RevenueMetric icon={<ShieldCheck size={18} />} label="Enterprise plans" value={usd(summary?.enterprisePolicyRevenueUsdc)} detail="policy and compliance exports" />
+        <RevenueMetric icon={<ReceiptText size={18} />} label="Exports used" value={summary?.receiptExportUsageCount ?? 0} detail="receipt/reconciliation API calls" />
       </section>
 
       <section className="grid gap-5 xl:grid-cols-[0.9fr_1.1fr]">
@@ -305,6 +366,58 @@ function RevenueMetric({icon, label, value, detail}: {icon: React.ReactNode; lab
       <p className="mt-1 text-xs text-slate-500">{detail}</p>
     </div>
   );
+}
+
+function ExportButton({label, busy, onClick}: {label: string; busy: boolean; onClick: () => void}) {
+  return (
+    <button type="button" className="secondary-button min-h-10 px-3 py-2 text-sm" onClick={onClick} disabled={busy}>
+      {busy ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
+      {label}
+    </button>
+  );
+}
+
+async function revenueAuthToken(
+  address: string,
+  signMessageAsync: (input: {message: string}) => Promise<`0x${string}`>
+) {
+  const storageKey = revenueAuthStorageKey(address);
+  const cached = window.sessionStorage.getItem(storageKey);
+  if (cached) return cached;
+  const {nonce} = await apiPost<{nonce: string}>("/api/auth/nonce", {address});
+  const signature = await signMessageAsync({message: nonce});
+  const {token} = await apiPost<{token: string}>("/api/auth/verify", {address, nonce, signature});
+  window.sessionStorage.setItem(storageKey, token);
+  return token;
+}
+
+function clearRevenueAuthToken(address: string) {
+  window.sessionStorage.removeItem(revenueAuthStorageKey(address));
+}
+
+function revenueAuthStorageKey(address: string) {
+  return `nexora:revenue-auth:${address.toLowerCase()}`;
+}
+
+function csvErrorMessage(raw: string, status: number) {
+  try {
+    const parsed = JSON.parse(raw) as {error?: string; message?: string};
+    return parsed.error ?? parsed.message ?? `Export failed with HTTP ${status}`;
+  } catch {
+    return raw.trim() || `Export failed with HTTP ${status}`;
+  }
+}
+
+function downloadText(filename: string, text: string) {
+  const blob = new Blob([text], {type: "text/csv;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
 }
 
 function usd(value?: number | null) {

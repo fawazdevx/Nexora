@@ -5,6 +5,7 @@ import AgentsPage from "@/app/agents/page";
 import AutomationPage from "@/app/automation/page";
 import AgentMemoryPage from "@/app/memory/page";
 import EarnPage from "@/app/earn/page";
+import PerpsPage from "@/app/perps/page";
 import SwapPage from "@/app/swap/page";
 import MarketplacePage from "@/app/marketplace/page";
 import CircleMarketplacePage from "@/app/circle-marketplace/page";
@@ -35,6 +36,7 @@ const routes: Record<string, React.ComponentType> = {
   "/automation": AutomationPage,
   "/memory": AgentMemoryPage,
   "/earn": EarnPage,
+  "/perps": PerpsPage,
   "/swap": SwapPage,
   "/marketplace": MarketplacePage,
   "/circle-marketplace": CircleMarketplacePage,
@@ -72,6 +74,9 @@ export default function App() {
     if (pathname === "/app") {
       window.history.replaceState({}, "", "/home");
       setPathname("/home");
+    } else if (pathname === "/perps/v2") {
+      window.history.replaceState({}, "", "/perps");
+      setPathname("/perps");
     }
   }, [pathname]);
 

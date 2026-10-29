@@ -8,6 +8,7 @@ import {useAppSnapshot} from "@/hooks/useAppSnapshot";
 import {apiPost, apiPostWithHeaders} from "@/lib/api";
 import {arcTestnet} from "@/lib/arc";
 import {formatTimestamp, timeAgo} from "@/lib/time";
+import {userFacingPaymentError} from "@/lib/user-errors";
 
 type NotificationRecord = NonNullable<ReturnType<typeof useAppSnapshot>["data"]>["notifications"][number];
 type Preferences = NonNullable<NonNullable<ReturnType<typeof useAppSnapshot>["data"]>["notificationPreferences"]>;
@@ -151,7 +152,7 @@ export default function NotificationsPage() {
       await snapshot.refetch();
       toast.success("Notification settings saved.", {id: toastId});
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Notification settings could not be saved", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Notification settings could not be saved. Try again shortly."), {id: toastId});
     } finally {
       setSaving(false);
     }
@@ -185,7 +186,7 @@ export default function NotificationsPage() {
       setEmailCode("");
       toast.success("Verification code sent. Check your inbox.", {id: toastId});
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Verification code could not be sent", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Verification code could not be sent. Check the email address and try again."), {id: toastId});
     } finally {
       setRequestingEmailCode(false);
     }
@@ -217,7 +218,7 @@ export default function NotificationsPage() {
       setEmailDraftDirty(false);
       toast.success("Email verified and linked to this wallet.", {id: toastId});
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Email verification failed", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Email verification failed. Check the code and try again."), {id: toastId});
     } finally {
       setVerifyingEmailCode(false);
     }
@@ -249,7 +250,7 @@ export default function NotificationsPage() {
       await snapshot.refetch();
       toast.success("Email disconnected.", {id: toastId});
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Email could not be disconnected", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Email could not be disconnected. Try again shortly."), {id: toastId});
     }
   }
 
@@ -268,7 +269,7 @@ export default function NotificationsPage() {
       window.open(result.startUrl, "_blank", "noopener,noreferrer");
       toast.success("Telegram opened. Send /start in the bot, then confirm here.", {id: toastId});
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Telegram link could not be created", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Telegram link could not be created. Try again shortly."), {id: toastId});
     } finally {
       setLinkingTelegram(false);
     }
@@ -292,7 +293,7 @@ export default function NotificationsPage() {
       await snapshot.refetch();
       toast.success("Telegram connected.", {id: toastId});
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Telegram connection could not be confirmed", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Telegram connection could not be confirmed. Try again."), {id: toastId});
     } finally {
       setConfirmingTelegram(false);
     }
@@ -315,7 +316,7 @@ export default function NotificationsPage() {
       await snapshot.refetch();
       toast.success("Telegram disconnected.", {id: toastId});
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Telegram could not be disconnected", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Telegram could not be disconnected. Try again shortly."), {id: toastId});
     }
   }
 
