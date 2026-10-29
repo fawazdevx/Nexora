@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
 import {IERC3009} from "./interfaces/IERC20.sol";

@@ -119,7 +119,7 @@ export function NotificationsButton({items = []}: {items?: ActivityItem[]}) {
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="secondary-button min-h-11 px-3 py-2 text-sm sm:px-4">
+      <button type="button" onClick={() => setOpen(true)} className="secondary-button min-h-11 px-3 py-2 text-[15px] sm:px-4">
         <Bell size={16} />
         <span className="hidden sm:inline">Activity</span>
         {count > 0 ? (

@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
 import {XyloNetUsdcVaultStrategy} from "../src/strategies/XyloNetUsdcVaultStrategy.sol";

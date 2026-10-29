@@ -191,7 +191,7 @@ export default function HomePage() {
               </span>
             </div>
             <p className="section-kicker">Control center</p>
-            <h2 className="mt-4 max-w-4xl text-3xl font-semibold leading-tight text-white md:text-5xl">
+            <h2 className="mt-4 max-w-4xl text-[clamp(2.35rem,4.5vw,4.1rem)] font-semibold leading-[0.98] tracking-[-0.055em] text-white">
               Manage agent wallets, paid APIs, escrow, and USDC activity from one place.
             </h2>
             <p className="muted-copy mt-5 max-w-2xl">

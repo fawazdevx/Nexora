@@ -54,28 +54,28 @@ export function StatMetric({
 
   if (variant === "panel") {
     return (
-      <div className="group rounded-xl border border-white/[0.08] bg-white/[0.035] px-4 py-3 backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-white/[0.14] hover:bg-white/[0.06]">
+      <div className="group rounded-lg border border-white/[0.08] bg-white/[0.02] px-4 py-3 transition-colors duration-200 hover:border-white/[0.14] hover:bg-white/[0.035]">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</p>
+          <p className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-slate-500">{label}</p>
           {Icon ? <Icon size={15} className={accent ? "text-mint" : "text-orchid"} /> : null}
         </div>
         {loading ? (
           <div className="shimmer mt-2 h-6 w-16 rounded-md" />
         ) : (
-          <motion.p className={`mt-2 text-lg font-bold ${accent ? "text-mint" : "text-white"}`}>{display}</motion.p>
+          <motion.p className={`mt-2 font-mono text-xl font-medium tabular-nums tracking-tight ${accent ? "text-mint" : "text-white"}`}>{display}</motion.p>
         )}
       </div>
     );
   }
 
   return (
-    <div className="rounded-xl border border-white/[0.08] bg-white/[0.035] px-4 py-3 backdrop-blur-sm">
+    <div className="rounded-lg border border-white/[0.08] bg-white/[0.02] px-4 py-3">
       {loading ? (
         <div className={`shimmer rounded-md ${size === "xl" ? "h-10 w-32" : size === "lg" ? "h-8 w-24" : "h-7 w-20"}`} />
       ) : (
-        <motion.p className={`${SIZE_CLASS[size]} font-semibold ${accent ? "text-mint" : "text-white"}`}>{display}</motion.p>
+        <motion.p className={`${SIZE_CLASS[size]} font-mono font-medium tabular-nums tracking-tight ${accent ? "text-mint" : "text-white"}`}>{display}</motion.p>
       )}
-      <p className="mt-1 text-xs text-slate-500">{label}</p>
+      <p className="mt-2 font-mono text-xs uppercase tracking-[0.1em] text-slate-500">{label}</p>
     </div>
   );
 }

@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
 import {PerpV2MarketRegistry} from "../src/perps/v2/PerpV2MarketRegistry.sol";
@@ -47,7 +46,7 @@ contract DeployPerpsV2 {
         address guardian = vm.envOr("PERP_V2_RISK_GUARDIAN_ADDRESS", address(0));
         address reporter = vm.envOr("PERP_V2_ORACLE_REPORTER_ADDRESS", address(0));
         address treasury = vm.envOr("TREASURY_ADDRESS", address(0));
-        address policyRegistryAddress = vm.envOr("POLICY_REGISTRY_ADDRESS", address(0));
+        address policyRegistryAddress = vm.envOr("POLICY_REGISTRY_PROXY_ADDRESS", address(0));
         address usdc = vm.envOr("USDC_ADDRESS", ARC_TESTNET_USDC);
         bool enableMarkets = vm.envOr("PERP_V2_ENABLE_MARKETS", false);
         if (

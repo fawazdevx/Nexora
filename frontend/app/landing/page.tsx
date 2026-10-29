@@ -227,7 +227,6 @@ app.get("/paid-report",
 );`;
 
 export default function LandingPage() {
-  const heroVideoRef = useRef<HTMLVideoElement>(null);
   const snapshot = usePlatformSnapshot();
   const loading = snapshot.isLoading;
   const stats = snapshot.data?.stats;
@@ -243,41 +242,18 @@ export default function LandingPage() {
   const progress = useSpring(scrollYProgress, {stiffness: 120, damping: 30, mass: 0.3});
 
 
-  useEffect(() => {
-    const video = heroVideoRef.current;
-    if (!video) return;
-    video.muted = true;
-    video.play().catch(() => {
-
-    });
-  }, []);
-
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#06070b] text-slate-100">
-      {/* Ambient hero video — always plays (muted, looping). Poster shows while it buffers. */}
-      <video
-        ref={heroVideoRef}
-        autoPlay
-        loop
-        muted
-        playsInline
-        preload="auto"
-        poster="/hero_image.png"
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 h-full w-full object-cover object-center opacity-45"
-      >
-        <source src="https://res.cloudinary.com/dnwepvl90/video/upload/v1782729464/nexora-vid_kuykaw.mp4" type="video/mp4" />
-      </video>
-      <div className="pointer-events-none fixed inset-0 bg-[linear-gradient(90deg,rgba(6,7,11,0.86)_0%,rgba(6,7,11,0.58)_48%,rgba(6,7,11,0.84)_100%),linear-gradient(180deg,rgba(12,16,24,0.64),rgba(6,7,11,0.94))]" />
-      <div className="aurora pointer-events-none fixed inset-0" />
+      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_78%_12%,rgba(155,92,246,0.14),transparent_42%),radial-gradient(ellipse_at_12%_48%,rgba(110,231,183,0.055),transparent_38%),linear-gradient(180deg,#090712_0%,#06070b_54%,#06070b_100%)]" />
+      <div className="aurora pointer-events-none fixed inset-0 opacity-45" />
       <div className="grain pointer-events-none fixed inset-0" />
 
-      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#06070b]/70 px-4 py-4 backdrop-blur-xl md:px-6">
+      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#06070b]/88 px-4 py-4 backdrop-blur-xl md:px-6">
         <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4">
           <a href="/" onClick={(event) => navigate(event, "/")} className="flex items-center transition hover:opacity-90">
             <img src="/nexora-wordmark-tight.png" alt="Nexora" className="h-8 w-auto" />
           </a>
-          <nav className="hidden items-center gap-7 text-sm font-medium text-slate-400 lg:flex">
+          <nav className="hidden items-center gap-7 text-base font-medium text-slate-400 lg:flex">
             {navLinks.map((link) => (
               <a
                 key={link.id}
@@ -314,21 +290,19 @@ export default function LandingPage() {
         <section className="relative mx-auto grid min-h-[calc(100vh-72px)] max-w-[1440px] items-center gap-12 px-4 py-16 md:px-6 lg:grid-cols-[1fr_440px]">
           <AgentMesh />
           <motion.div className="relative" initial={{opacity: 0, y: 20}} animate={{opacity: 1, y: 0}} transition={{duration: 0.55}}>
-            <div className="inline-flex items-center gap-2 rounded-full border border-mint/20 bg-mint/10 px-4 py-2 text-sm font-semibold text-mint">
+            <div className="inline-flex items-center gap-2 rounded-md border border-mint/20 bg-mint/10 px-4 py-2 text-[15px] font-semibold text-mint">
               <span className="relative flex h-2 w-2">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint opacity-75" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-mint" />
               </span>
               Built for Arc USDC workflows
             </div>
-            <h1 className="mt-7 max-w-4xl text-5xl font-semibold leading-[1.0] tracking-[-0.02em] text-white md:text-6xl xl:text-7xl">
-              The financial control layer for{" "}
-              <span className="bg-gradient-to-r from-orchid via-plasma to-mint bg-clip-text text-transparent">
-                AI agents
-              </span>{" "}
-              <span className="text-slate-500">and USDC applications.</span>
+            <h1 className="mt-7 max-w-4xl text-[clamp(2.8rem,5.2vw,4.75rem)] font-semibold leading-[0.98] tracking-[-0.045em] text-white">
+              The financial control layer
+              <span className="block bg-gradient-to-r from-orchid via-plasma to-mint bg-clip-text text-transparent">for AI agents</span>
+              <span className="block text-slate-500">and USDC applications.</span>
             </h1>
-            <p className="mt-6 max-w-2xl text-lg leading-8 text-slate-300/90">
+            <p className="mt-6 max-w-2xl text-xl leading-8 text-slate-300/90">
               Create Circle agent wallets, set spending policies and approval queues, sell paid APIs with x402, manage escrow, and use Arc USDC across Gateway, swap, and Save/Earn flows.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
@@ -360,7 +334,7 @@ export default function LandingPage() {
           </motion.div>
 
           <motion.aside
-            className="relative overflow-hidden rounded-2xl border border-white/[0.1] bg-gradient-to-br from-panel/88 to-panel/72 shadow-neon backdrop-blur-2xl"
+            className="relative overflow-hidden rounded-lg border border-white/[0.1] bg-gradient-to-br from-panel/88 to-panel/72 shadow-neon backdrop-blur-2xl"
             initial={{opacity: 0, y: 20}}
             animate={{opacity: 1, y: 0}}
             transition={{duration: 0.55, delay: 0.1}}
@@ -369,7 +343,7 @@ export default function LandingPage() {
               <img
                 src="/nexora-banner.png"
                 alt="Nexora app preview"
-                className="aspect-[16/10] w-full rounded-xl border border-white/[0.08] object-cover"
+                className="aspect-[16/10] w-full rounded-md border border-white/[0.08] object-cover"
                 loading="eager"
                 decoding="async"
               />
@@ -379,7 +353,7 @@ export default function LandingPage() {
                 <span className="inline-flex h-1.5 w-1.5 rounded-full bg-mint shadow-[0_0_8px_rgba(110,231,183,0.8)]" />
                 Live infrastructure
               </p>
-              <h2 className="mt-3 text-2xl font-semibold text-white">Agent finance, not another wallet dashboard.</h2>
+                <h2 className="mt-3 text-3xl font-semibold leading-tight tracking-tight text-white">Agent finance, not another wallet dashboard.</h2>
               <div className="mt-6 grid gap-3">
                 {infra.map(([label, value, Icon]) => (
                   <div key={label} className="surface flex items-center justify-between gap-3 px-4 py-3">
@@ -634,7 +608,7 @@ function MarqueeRow({reverse = false, duration = 34}: {reverse?: boolean; durati
       {row.map(([name, category], index) => (
         <div key={`${name}-${index}`} className="surface flex shrink-0 items-center gap-3 px-6 py-4">
           <span className="text-base font-semibold text-white">{name}</span>
-          <span className="whitespace-nowrap text-sm text-slate-500">{category}</span>
+      <span className="whitespace-nowrap text-[15px] text-slate-500">{category}</span>
         </div>
       ))}
     </motion.div>
@@ -660,7 +634,7 @@ function CodeWindow() {
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-white/[0.1] bg-[#050813] shadow-neon">
+    <div className="overflow-hidden rounded-lg border border-white/[0.1] bg-[#050813] shadow-neon">
       <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1.5">

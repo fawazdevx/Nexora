@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
 import {X402FacilitatorLedger} from "../src/X402FacilitatorLedger.sol";

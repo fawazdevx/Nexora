@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
 import {NexoraPolicyRegistry} from "../src/NexoraPolicyRegistry.sol";
@@ -16,7 +15,7 @@ contract ConfigurePerpsV2Policy {
         VmConfigurePerpsV2Policy(address(uint160(uint256(keccak256("hevm cheat code")))));
 
     function run() external {
-        address policyRegistry = vm.envAddress("POLICY_REGISTRY_ADDRESS");
+        address policyRegistry = vm.envAddress("POLICY_REGISTRY_PROXY_ADDRESS");
         address clearinghouse = vm.envAddress("PERP_V2_CLEARINGHOUSE_ADDRESS");
         if (policyRegistry.code.length == 0 || clearinghouse.code.length == 0) revert MissingContract();
 

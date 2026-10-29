@@ -7,7 +7,9 @@ import {perpV2Markets} from "./markets.js";
 const ARC_TESTNET_CHAIN_ID = 5042002;
 const clearinghouseAbi = parseAbi([
   "function pokeFunding(bytes32 marketId) external",
-  "function lastFundingTime(bytes32 marketId) view returns (uint64)"
+  "function lastFundingTime(bytes32 marketId) view returns (uint64)",
+  "function cumulativeFundingIndex(bytes32 marketId) view returns (int256)",
+  "function lastFundingRateWad(bytes32 marketId) view returns (int256)"
 ]);
 
 const arcTestnet = {
@@ -61,6 +63,20 @@ export async function startPerpV2FundingKeeper() {
     try {
       for (const market of perpV2Markets) {
         try {
+          const [lastPokeBefore, indexBefore] = await Promise.all([
+            publicClient.readContract({
+              address: clearinghouse,
+              abi: clearinghouseAbi,
+              functionName: "lastFundingTime",
+              args: [market.id]
+            }),
+            publicClient.readContract({
+              address: clearinghouse,
+              abi: clearinghouseAbi,
+              functionName: "cumulativeFundingIndex",
+              args: [market.id]
+            })
+          ]);
           // Simulate first: an interval-not-elapsed or stale-oracle revert is expected and must not spend gas.
           await publicClient.simulateContract({
             account,
@@ -77,7 +93,27 @@ export async function startPerpV2FundingKeeper() {
           });
           const receipt = await publicClient.waitForTransactionReceipt({hash, confirmations: 1});
           if (receipt.status !== "success") throw new Error("Arc rejected the funding poke transaction");
-          console.log(`[perps-v2] ${market.symbol} funding index advanced`);
+          const [indexAfter, rateAfter] = await Promise.all([
+            publicClient.readContract({
+              address: clearinghouse,
+              abi: clearinghouseAbi,
+              functionName: "cumulativeFundingIndex",
+              args: [market.id]
+            }),
+            publicClient.readContract({
+              address: clearinghouse,
+              abi: clearinghouseAbi,
+              functionName: "lastFundingRateWad",
+              args: [market.id]
+            })
+          ]);
+          if (lastPokeBefore === 0n) {
+            console.log(`[perps-v2] ${market.symbol} funding window initialized; no rate accrued`);
+          } else if (indexAfter !== indexBefore) {
+            console.log(`[perps-v2] ${market.symbol} funding index updated; rate ${rateAfter.toString()} WAD`);
+          } else {
+            console.log(`[perps-v2] ${market.symbol} funding interval processed; index unchanged`);
+          }
         } catch (error) {
           // Between intervals this is normal (FundingIntervalNotElapsed / stale oracle); keep it quiet.
           console.log(`[perps-v2] ${market.symbol} funding poke skipped: ${error instanceof Error ? error.message.split("\n")[0] : error}`);
