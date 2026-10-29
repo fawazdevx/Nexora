@@ -111,6 +111,43 @@ test("Meridian marketplace attribution rejects an invalid credited recipient", (
   );
 });
 
+test("Nexora contract settlement requirements bind seller and fee terms", () => {
+  const salt = `0x${"12".repeat(32)}`;
+  const nonce = `0x${"34".repeat(32)}`;
+  const requirements = createPaymentRequirements({
+    ...config,
+    settlementMode: "nexora-contract",
+    payTo: "0x9999999999999999999999999999999999999999",
+    sellerAddress: "0x3333333333333333333333333333333333333333",
+    maxFeeBps: 200,
+    settlementSalt: salt,
+    settlementNonce: ({sellerAddress, maxFeeBps, salt: receivedSalt}) => {
+      assert.equal(sellerAddress, "0x3333333333333333333333333333333333333333");
+      assert.equal(maxFeeBps, 200);
+      assert.equal(receivedSalt, salt);
+      return nonce;
+    }
+  });
+
+  assert.equal(requirements.payTo, "0x9999999999999999999999999999999999999999");
+  assert.equal(requirements.extra.settlement, "nexora-x402-settlement");
+  assert.equal(requirements.extra.seller, "0x3333333333333333333333333333333333333333");
+  assert.equal(requirements.extra.maxFeeBps, 200);
+  assert.equal(requirements.extra.salt, salt);
+  assert.equal(requirements.extra.nonce, nonce);
+});
+
+test("Nexora contract settlement rejects missing replay-bound nonce data", () => {
+  assert.throws(
+    () => createPaymentRequirements({
+      ...config,
+      settlementMode: "nexora-contract",
+      sellerAddress: "0x3333333333333333333333333333333333333333"
+    }),
+    /settlementSalt is required/
+  );
+});
+
 test("Circle Agent Stack helpers preserve approval and external receipt routes", async () => {
   const calls = [];
   const client = new NexoraX402Client("https://facilitator.example", {
