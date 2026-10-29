@@ -396,7 +396,8 @@ test("Arc EOA settlement sends the ledger call through Memo with bytes32 identif
         if (input.functionName === "agentProfiles") return [operator, `0x${"00".repeat(32)}`, true] as const;
         if (input.functionName === "balanceOf") return 1_000_000n;
         throw new Error(`unexpected contract read: ${String(input.functionName)}`);
-      }
+      },
+      async getBalance() { return 1_000_000_000_000_000_000n; }
     } as never),
     pollTransaction: async () => ({state: "COMPLETE", txHash: null}),
     idempotencyKey: () => crypto.randomUUID()
@@ -448,7 +449,8 @@ test("agent-wallet settlement retries reuse stable Circle idempotency keys", asy
       async readContract(input: Record<string, unknown>) {
         if (input.functionName === "agentProfiles") return [operator, `0x${"00".repeat(32)}`, true] as const;
         return 1_000_000n;
-      }
+      },
+      async getBalance() { return 1_000_000_000_000_000_000n; }
     } as never),
     pollTransaction: async () => ({state: "COMPLETE", txHash: `0x${"ef".repeat(32)}`})
   };

@@ -38,6 +38,21 @@ const policyRegistryAbi = parseAbi([
   "event SpendRecorded(address indexed agentWallet,address indexed target,address indexed recipient,uint256 amount)"
 ]);
 
+const perpsV2SettlementAbi = parseAbi([
+  "event OrderFilled(bytes32 indexed orderHash,address indexed trader,bytes32 indexed marketId,uint128 quantity,uint128 remainingQuantity)",
+  "event MatchedFill(bytes32 indexed orderHashA,bytes32 indexed orderHashB,bytes32 indexed marketId,address traderA,address traderB,bool aIsBuy,uint128 quantity,uint128 executionPrice,uint16 tradeFeeBps)",
+  "event LiquidationMatched(bytes32 indexed orderHash,address indexed liquidatee,address indexed liquidator,bytes32 marketId,uint128 quantity,uint128 executionPrice)"
+]);
+
+const perpsV2ClearinghouseAbi = parseAbi([
+  "event MarginDeposited(address indexed trader,uint256 amount)",
+  "event MarginWithdrawn(address indexed trader,uint256 amount)",
+  "event PositionUpdated(address indexed trader,bytes32 indexed marketId,int128 quantity,uint128 marginUsdc,uint256 entryValueRaw)",
+  "event FillSettled(address indexed traderA,address indexed traderB,bytes32 indexed marketId,bool aIsBuy,uint128 quantity,uint128 executionPrice,int256 realizedPnlA,int256 realizedPnlB,uint256 feeA,uint256 feeB)",
+  "event FeeDistributed(bytes32 indexed marketId,uint256 insuranceAmount,uint256 treasuryAmount)",
+  "event LiquidationSettled(address indexed liquidatee,address indexed liquidator,bytes32 indexed marketId,uint128 quantity,uint128 executionPrice,uint128 markPrice,int256 preLiquidationEquity,uint256 maintenanceRequirement,uint256 penalty,uint256 liquidatorReward)"
+]);
+
 type IndexedContract = {
   key: IndexedChainEventRecord["contract"];
   address: string;
@@ -72,7 +87,20 @@ export async function syncArcIndexer() {
       fromBlock,
       toBlock
     });
-    const records = logs.map((log) => normalizeLog(contract, log)).filter((item): item is IndexedChainEventRecord => Boolean(item));
+    // Only blocks that actually contain matching logs need a timestamp lookup, so this stays cheap.
+    const uniqueBlocks = [...new Set(logs.map((log) => log.blockNumber).filter((value): value is bigint => value !== null && value !== undefined))];
+    const blockTimestamps = new Map<bigint, number>();
+    await Promise.all(uniqueBlocks.map(async (blockNumber) => {
+      try {
+        const block = await client.getBlock({blockNumber});
+        blockTimestamps.set(blockNumber, Number(block.timestamp));
+      } catch {
+        // Leave unset; consumers fall back to createdAt / blockNumber ordering.
+      }
+    }));
+    const records = logs
+      .map((log) => normalizeLog(contract, log, log.blockNumber != null ? blockTimestamps.get(log.blockNumber) : undefined))
+      .filter((item): item is IndexedChainEventRecord => Boolean(item));
     await persistIndexed(contract, Number(toBlock), records);
     indexed += records.length;
     ranges.push({
@@ -141,13 +169,22 @@ export async function indexedAnalytics() {
 }
 
 function configuredContracts(): IndexedContract[] {
-  return [
+  const contracts: IndexedContract[] = [
     {key: "x402Ledger", address: config.contracts.x402Ledger, abi: x402LedgerAbi},
     {key: "nexoraEscrow", address: config.contracts.nexoraEscrow, abi: escrowAbi},
     {key: "saveEarnVault", address: config.contracts.saveEarnVault, abi: saveEarnAbi},
     {key: "yieldRouter", address: config.contracts.yieldRouter, abi: yieldRouterAbi},
     {key: "policyRegistry", address: config.contracts.policyRegistry, abi: policyRegistryAbi}
-  ].filter((contract) => isAddress(contract.address)) as IndexedContract[];
+  ];
+  // Require an explicit deployment block so a newly configured V2 deployment
+  // cannot accidentally start scanning Arc Testnet from genesis.
+  if (config.perpsV2.indexerFromBlock > 0) {
+    contracts.push(
+      {key: "perpsV2Settlement", address: config.perpsV2.orderSettlement, abi: perpsV2SettlementAbi},
+      {key: "perpsV2Clearinghouse", address: config.perpsV2.clearinghouse, abi: perpsV2ClearinghouseAbi}
+    );
+  }
+  return contracts.filter((contract) => isAddress(contract.address)) as IndexedContract[];
 }
 
 async function cursorFor(contract: IndexedContract) {
@@ -155,7 +192,10 @@ async function cursorFor(contract: IndexedContract) {
   const id = cursorId(contract);
   const existing = store.indexerCursors.find((cursor) => cursor.id === id);
   if (existing) return BigInt(existing.lastBlock);
-  return BigInt(envInteger("ARC_INDEXER_FROM_BLOCK", 0, 0)) - 1n;
+  const startBlock = contract.key === "perpsV2Settlement" || contract.key === "perpsV2Clearinghouse"
+    ? config.perpsV2.indexerFromBlock
+    : envInteger("ARC_INDEXER_FROM_BLOCK", 0, 0);
+  return BigInt(startBlock) - 1n;
 }
 
 async function persistIndexed(contract: IndexedContract, lastBlock: number, records: IndexedChainEventRecord[]) {
@@ -191,7 +231,7 @@ function normalizeLog(contract: IndexedContract, log: {
   blockNumber?: bigint | null;
   eventName?: string;
   args?: Record<string, unknown> | readonly unknown[];
-}): IndexedChainEventRecord | null {
+}, blockTimestamp?: number): IndexedChainEventRecord | null {
   if (!log.transactionHash || log.logIndex === undefined || log.logIndex === null || log.blockNumber === undefined || log.blockNumber === null) return null;
   const eventName = log.eventName ?? "Unknown";
   const args = stringifyArgs(log.args ?? {});
@@ -203,6 +243,7 @@ function normalizeLog(contract: IndexedContract, log: {
     event: eventName,
     address: contract.address,
     blockNumber: Number(log.blockNumber),
+    blockTimestamp: blockTimestamp !== undefined && Number.isFinite(blockTimestamp) ? blockTimestamp : undefined,
     transactionHash: log.transactionHash,
     logIndex: Number(log.logIndex),
     args,
@@ -250,6 +291,21 @@ function normalizeLog(contract: IndexedContract, log: {
       counterparty: stringArg(args.recipient ?? args.operator)
     };
   }
+  if (contract.key === "perpsV2Settlement" || contract.key === "perpsV2Clearinghouse") {
+    const amount = usdcNotional(args.quantity, args.executionPrice);
+    const fee = contract.key === "perpsV2Clearinghouse" && args.feeA !== undefined && args.feeB !== undefined
+      ? usdc(BigInt(String(args.feeA)) + BigInt(String(args.feeB)))
+      : undefined;
+    return {
+      ...base,
+      amountUsdc: eventName === "MarginDeposited" || eventName === "MarginWithdrawn"
+        ? usdc(args.amount)
+        : eventName === "FeeDistributed" ? usdc(args.treasuryAmount) : amount,
+      feeUsdc: fee,
+      actor: stringArg(args.trader ?? args.traderA ?? args.liquidatee),
+      counterparty: stringArg(args.traderB ?? args.liquidator)
+    };
+  }
   return base;
 }
 
@@ -270,6 +326,123 @@ function usdc(value: unknown) {
   } catch {
     return undefined;
   }
+}
+
+function usdcNotional(quantity: unknown, price: unknown) {
+  if (quantity === undefined || price === undefined) return undefined;
+  try {
+    const q = BigInt(String(quantity));
+    const p = BigInt(String(price));
+    const rawUsdc = (q * p + 999_999_999_999n) / 1_000_000_000_000n;
+    return roundUsdc(Number(formatUnits(rawUsdc, 6)));
+  } catch {
+    return undefined;
+  }
+}
+
+export async function perpsV2Activity(wallet: string, limit = 50) {
+  const normalized = wallet.toLowerCase();
+  const currentAddresses = new Set([config.perpsV2.orderSettlement, config.perpsV2.clearinghouse]
+    .filter((address) => isAddress(address))
+    .map((address) => address.toLowerCase()));
+  const store = await readStore();
+  const events = store.indexedEvents
+    .filter((event) => (event.contract === "perpsV2Settlement" || event.contract === "perpsV2Clearinghouse")
+      && currentAddresses.has(event.address.toLowerCase())
+      && (event.event === "FillSettled" || event.event === "LiquidationSettled"
+        || event.event === "MarginDeposited" || event.event === "MarginWithdrawn")
+      && [event.actor, event.counterparty].some((address) => address?.toLowerCase() === normalized))
+    .sort((a, b) => b.blockNumber - a.blockNumber || b.logIndex - a.logIndex)
+    .slice(0, Math.max(1, Math.min(100, limit)))
+    .map((event) => ({...event, feeUsdc: perpsV2WalletFee(event, normalized)}));
+  const cursors = store.indexerCursors.filter((cursor) => (
+    cursor.contract === "perpsV2Settlement" || cursor.contract === "perpsV2Clearinghouse"
+  ) && currentAddresses.has(cursor.address.toLowerCase()));
+  const indexedThroughBlock = currentAddresses.size === 2 && cursors.length === 2
+    ? Math.min(...cursors.map((cursor) => cursor.lastBlock))
+    : null;
+  return {wallet, events, indexedThroughBlock};
+}
+
+type IndexerStore = Awaited<ReturnType<typeof readStore>>;
+
+function perpsV2IndexedThroughBlock(store: IndexerStore) {
+  const currentAddresses = new Set([config.perpsV2.orderSettlement, config.perpsV2.clearinghouse]
+    .filter((address) => isAddress(address))
+    .map((address) => address.toLowerCase()));
+  const cursors = store.indexerCursors.filter((cursor) => (
+    cursor.contract === "perpsV2Settlement" || cursor.contract === "perpsV2Clearinghouse"
+  ) && currentAddresses.has(cursor.address.toLowerCase()));
+  return currentAddresses.size === 2 && cursors.length === 2
+    ? Math.min(...cursors.map((cursor) => cursor.lastBlock))
+    : null;
+}
+
+/** Market-wide FillSettled events from the currently configured clearinghouse only. */
+function perpsV2MarketFills(marketId: string, events: IndexedChainEventRecord[]) {
+  if (!isAddress(config.perpsV2.clearinghouse)) return [] as IndexedChainEventRecord[];
+  const clearinghouse = config.perpsV2.clearinghouse.toLowerCase();
+  const market = marketId.toLowerCase();
+  return events.filter((event) =>
+    event.contract === "perpsV2Clearinghouse"
+    && event.address.toLowerCase() === clearinghouse
+    && event.event === "FillSettled"
+    && stringArg(event.args.marketId)?.toLowerCase() === market);
+}
+
+/** Public, market-scoped recent-trades tape (all traders), newest first. Not wallet-filtered. */
+export async function perpsV2MarketTrades(marketId: string, limit = 50) {
+  const store = await readStore();
+  const trades = perpsV2MarketFills(marketId, store.indexedEvents)
+    .sort((a, b) => b.blockNumber - a.blockNumber || b.logIndex - a.logIndex)
+    .slice(0, Math.max(1, Math.min(100, limit)))
+    .map((event) => ({
+      id: event.id,
+      blockNumber: event.blockNumber,
+      blockTimestamp: event.blockTimestamp ?? null,
+      transactionHash: event.transactionHash,
+      aIsBuy: event.args.aIsBuy === true,
+      quantity: stringArg(event.args.quantity) ?? "0",
+      executionPrice: stringArg(event.args.executionPrice) ?? "0",
+      amountUsdc: event.amountUsdc ?? null
+    }));
+  return {marketId, trades, indexedThroughBlock: perpsV2IndexedThroughBlock(store)};
+}
+
+/** Market-scoped rolling stats. 24h figures require the timestamp-aware indexer to have run. */
+export async function perpsV2MarketStats(marketId: string) {
+  const store = await readStore();
+  const fills = perpsV2MarketFills(marketId, store.indexedEvents);
+  const dayAgo = Math.floor(Date.now() / 1000) - 86_400;
+  const withinDay = fills.filter((event) => typeof event.blockTimestamp === "number" && event.blockTimestamp >= dayAgo);
+  const last = fills.reduce<IndexedChainEventRecord | null>((latest, event) =>
+    !latest || event.blockNumber > latest.blockNumber || (event.blockNumber === latest.blockNumber && event.logIndex > latest.logIndex) ? event : latest, null);
+  return {
+    marketId,
+    volume24hUsdc: roundUsdc(sumAmount(withinDay)),
+    trades24h: withinDay.length,
+    lastTradePriceE8: last ? stringArg(last.args.executionPrice) : null,
+    lastTradeAt: last?.blockTimestamp ?? null,
+    totalIndexedFills: fills.length,
+    // False until timestamped fills exist, so the UI can label figures "recent" vs a true 24h window.
+    windowComplete: fills.some((event) => typeof event.blockTimestamp === "number"),
+    indexedThroughBlock: perpsV2IndexedThroughBlock(store)
+  };
+}
+
+export function perpsV2WalletFee(event: IndexedChainEventRecord, wallet: string) {
+  const args = event.args;
+  if (event.event === "FillSettled") {
+    const traderA = stringArg(args.traderA)?.toLowerCase();
+    const traderB = stringArg(args.traderB)?.toLowerCase();
+    if (wallet === traderA) return usdc(args.feeA);
+    if (wallet === traderB) return usdc(args.feeB);
+  }
+  if (event.event === "LiquidationSettled") {
+    if (wallet === stringArg(args.liquidatee)?.toLowerCase()) return usdc(args.penalty);
+    if (wallet === stringArg(args.liquidator)?.toLowerCase()) return usdc(args.liquidatorReward);
+  }
+  return undefined;
 }
 
 function sumAmount(events: IndexedChainEventRecord[]) {

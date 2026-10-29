@@ -1,16 +1,16 @@
 import {config} from "./config.js";
 import {createPublicClient, formatUnits, http, isAddress, pad, parseAbi, zeroAddress, type Hex} from "viem";
 import {authorizeX402, paymentRequired, PolicyBlockedError, settleX402} from "./x402/facilitator.js";
-import {addMissingAgentChainWallets, createAgentWallet, ensureCircleAgentPolicyRegistration, refreshPendingCircleWallets, submitAgentX402Settlement, updateAgentPolicy, upsertExternalPolicyWallet} from "./circle/agent-wallets.js";
+import {addMissingAgentChainWallets, createAgentWallet, ensureCircleAgentPolicyRegistration, refreshPendingCircleWallets, submitAgentPerpsExecution, submitAgentX402Settlement, updateAgentPolicy, upsertExternalPolicyWallet, type AgentPerpsAction} from "./circle/agent-wallets.js";
 import {approveCircleAgentPaymentIntent, circleAgentMarketplaceReadiness, circleAgentPaymentIntentAuthorization, completeCircleAgentPaymentIntentFromReceipt, createCircleAgentPaymentIntent, executeCircleAgentPaymentIntent, inspectCircleAgentService, payCircleAgentService, preflightCircleAgentPayment, rejectCircleAgentPaymentIntent, searchCircleAgentServices} from "./circle/agent-marketplace.js";
 import {circleGatewayDiscoveryDocument, circleGatewaySellerCatalog, executeCircleGatewaySellerRequest} from "./circle/gateway-seller.js";
 import {listEarnOpportunities} from "./earn/opportunities.js";
 import {earnOptimizerProfilesStatus, evaluateAllEarnOptimizers} from "./earn/optimizer.js";
-import {activatePlan, canonicalMarketplaceCatalog, discoveryDocument, executeBuiltInService, executeMarketplaceService, featureService, getService, listServices, platformPlans, publishService, publishVerifiedService, publishVerifiedServiceRoutes, reconcileCanonicalMarketplaceRoutes, requirePlatformPlan, subscribePlan} from "./marketplace/services.js";
+import {activatePlan, canonicalMarketplaceCatalog, discoveryDocument, executeBuiltInService, executeMarketplaceService, getService, listServices, platformPlans, publishService, publishVerifiedService, publishVerifiedServiceRoutes, reconcileCanonicalMarketplaceRoutes, requirePlatformPlan, subscribePlan, upgradeServiceListing} from "./marketplace/services.js";
 import {operatorProfile} from "./identity/operators.js";
 import {integrationReadiness} from "./readiness.js";
 import {synthraApproval, synthraQuote, synthraReadiness, synthraSwap} from "./swap/synthra.js";
-import {indexedAnalytics, syncArcIndexer} from "./indexer/arc.js";
+import {indexedAnalytics, perpsV2Activity, perpsV2MarketStats, perpsV2MarketTrades, syncArcIndexer} from "./indexer/arc.js";
 import {normalizeMemo, paymentMemoSummary, publicMemoView} from "./memos.js";
 import {
   dispatchNotification,
@@ -50,14 +50,16 @@ import {
   verifyAuthSignature,
   type AuthContext
 } from "./security.js";
-import {agentWalletAddresses, appSnapshot, archiveWorkspaceTestData, beginTelegramNotificationLink, isVisibleAgent, pushNotification, readStore, storageFriendlyError, updateNotificationPreferences, updateStore, visibleServicesForStore} from "./store.js";
+import {agentWalletAddresses, appSnapshot, archiveWorkspaceTestData, beginTelegramNotificationLink, insertPayment, isVisibleAgent, pushNotification, readStore, recordRevenue, RequestHashConflictError, storageFriendlyError, updateNotificationPreferences, updateStore, visibleServicesForStore} from "./store.js";
 import {settleFacilitatorPayment, supportedX402, verifyFacilitatorPayment} from "./x402/protocol-facilitator.js";
 import {isMeridianNetwork, normalizeMeridianNetwork, reconcilePendingMeridianAccounting, settleGuardedMeridianPayment, supportedMeridianKinds, verifyMeridianPayment} from "./x402/meridian-facilitator.js";
-import {buildSettlementRequirements, settlementConfigured, verifySettlementTx} from "./x402/settlement.js";
+import {buildSettlementRequirements, settlementConfigured, settlementNetwork, verifySettlementTx} from "./x402/settlement.js";
 import {evaluateAgentPolicy} from "./policies/engine.js";
 import {readBotChainReadiness} from "./botchain/readiness.js";
 import {createVComputePaymentQuote} from "./botchain/vcompute.js";
-import type {AgentApprovalRequestRecord, EscrowRecord, IndexedChainEventRecord, PaymentRecord, SubscriptionRecord} from "./store.js";
+import {readPerpV2Readiness} from "./perps/v2/readiness.js";
+import {markPerpV2NonceCancelled, readPerpV2OrderBook, submitPerpV2Order} from "./perps/v2/order-relay.js";
+import type {AgentApprovalRequestRecord, EscrowRecord, IndexedChainEventRecord, PaymentRecord, RevenueRecord, SubscriptionRecord} from "./store.js";
 
 const erc20BalanceAbi = parseAbi(["function balanceOf(address account) view returns (uint256)"]);
 
@@ -88,6 +90,42 @@ export async function handleAppRequest(req: AppRequest): Promise<AppResponse> {
 
     if (req.method === "GET" && path === "/api/health") {
       return ok({ok: true, network: "Arc Testnet", chainId: config.arc.chainId});
+    }
+
+    if (req.method === "GET" && path === "/api/perps/v2/readiness") {
+      return ok(await readPerpV2Readiness());
+    }
+
+    if (req.method === "GET" && path === "/api/perps/v2/activity") {
+      const wallet = requiredAddress(url.searchParams.get("wallet"), "wallet");
+      const limit = url.searchParams.has("limit")
+        ? requiredPositiveInteger(url.searchParams.get("limit"), "limit", 100)
+        : 50;
+      return ok(await perpsV2Activity(wallet, limit));
+    }
+
+    if (req.method === "GET" && path === "/api/perps/v2/book") {
+      return ok(await readPerpV2OrderBook(requiredBytes32(url.searchParams.get("marketId"), "marketId")));
+    }
+
+    if (req.method === "GET" && path === "/api/perps/v2/trades") {
+      const marketId = requiredBytes32(url.searchParams.get("marketId"), "marketId");
+      const limit = url.searchParams.has("limit")
+        ? requiredPositiveInteger(url.searchParams.get("limit"), "limit", 100)
+        : 50;
+      return ok(await perpsV2MarketTrades(marketId, limit));
+    }
+
+    if (req.method === "GET" && path === "/api/perps/v2/stats") {
+      return ok(await perpsV2MarketStats(requiredBytes32(url.searchParams.get("marketId"), "marketId")));
+    }
+
+    if (req.method === "POST" && path === "/api/perps/v2/orders") {
+      return ok(await submitPerpV2Order({order: body.order, signature: body.signature}));
+    }
+
+    if (req.method === "POST" && path === "/api/perps/v2/orders/cancellation/reconcile") {
+      return ok(await markPerpV2NonceCancelled({trader: body.trader, nonce: body.nonce}));
     }
 
     if (req.method === "GET" && path === "/api/botchain/readiness") {
@@ -191,12 +229,20 @@ export async function handleAppRequest(req: AppRequest): Promise<AppResponse> {
     // on-chain SettlementCompleted event. The backend trusts the chain, not the
     // caller — nonce + seller must match what was signed.
     if (req.method === "POST" && path === "/api/x402/settlement/verify") {
-      return ok(await verifySettlementTx({
-        network: requiredLimitedString(body.network, "network", 40),
-        txHash: requiredTxHash(body.txHash, "txHash"),
-        expectedNonce: requiredBytes32(body.nonce, "nonce") as `0x${string}`,
-        seller: requiredAddress(body.seller, "seller")
-      }));
+      const network = requiredLimitedString(body.network, "network", 40);
+      const txHash = requiredTxHash(body.txHash, "txHash");
+      const nonce = requiredBytes32(body.nonce, "nonce") as `0x${string}`;
+      const seller = requiredAddress(body.seller, "seller");
+      const verification = await verifySettlementTx({
+        network,
+        txHash,
+        expectedNonce: nonce,
+        seller
+      });
+      const recorded = verification.verified
+        ? await recordVerifiedSdkSettlement({network, txHash, nonce, seller, verification})
+        : null;
+      return ok({...verification, receiptId: recorded?.receiptId ?? null});
     }
 
     if (req.method === "GET" && path === "/api/readiness") {
@@ -243,7 +289,7 @@ export async function handleAppRequest(req: AppRequest): Promise<AppResponse> {
         token: await verifyAuthSignature({
           address: requiredAddress(body.address, "address"),
           nonce: requiredLimitedString(body.nonce, "nonce", 240),
-          signature: optionalLimitedString(body.signature, "signature", 200)
+          signature: requiredLimitedString(body.signature, "signature", 200)
         })
       });
     }
@@ -326,6 +372,43 @@ export async function handleAppRequest(req: AppRequest): Promise<AppResponse> {
         transactionCapUsdc: requiredUsdcAmount(body.transactionCapUsdc, "transactionCapUsdc"),
         policyV2: optionalPolicyV2(body.policyV2)
       }));
+    }
+
+    if (req.method === "POST" && path.startsWith("/api/agents/") && path.endsWith("/perps")) {
+      const agentId = requiredLimitedString(path.split("/")[3], "agentId", 120);
+      const operatorAddress = requiredAddress(body.operatorAddress, "operatorAddress");
+      assertAuthenticatedTokenAddress(auth, operatorAddress, "operatorAddress");
+      const actionValue = requiredLimitedString(body.action, "action", 16);
+      if (!["deposit", "withdraw", "open", "close"].includes(actionValue)) {
+        throw new Error("action must be deposit, withdraw, open, or close");
+      }
+      const action = actionValue as AgentPerpsAction;
+      if (action === "open" && typeof body.isLong !== "boolean") {
+        throw new Error("isLong must be true or false");
+      }
+      const result = await submitAgentPerpsExecution({
+        agentId,
+        operatorAddress,
+        action,
+        requestId: requiredLimitedString(body.requestId, "requestId", 64),
+        amountUsdc: ["deposit", "withdraw", "open"].includes(action)
+          ? requiredUsdcAmount(body.amountUsdc, "amountUsdc", 1_000_000)
+          : undefined,
+        marketId: ["open", "close"].includes(action)
+          ? requiredBytes32(body.marketId, "marketId")
+          : undefined,
+        isLong: action === "open" ? body.isLong as boolean : undefined,
+        leverageBps: action === "open"
+          ? requiredPositiveInteger(body.leverageBps, "leverageBps", 100_000)
+          : undefined,
+        expectedPrice: action === "open"
+          ? requiredLimitedString(body.expectedPrice, "expectedPrice", 80)
+          : undefined,
+        maxSlippageBps: action === "open"
+          ? optionalBps(body.maxSlippageBps, 100, 200)
+          : undefined
+      });
+      return result.state === "PENDING" ? response(202, result) : ok(result);
     }
 
     if (req.method === "POST" && path === "/api/agents/external-eoa") {
@@ -760,9 +843,31 @@ export async function handleAppRequest(req: AppRequest): Promise<AppResponse> {
     if (req.method === "POST" && path === "/api/marketplace/feature") {
       const operatorAddress = requiredAddress(body.operatorAddress, "operatorAddress");
       assertTokenAddress(auth, operatorAddress, "operatorAddress");
-      return ok(await featureService({
+      assertSharedSecret(header(req, "x-admin-secret"), config.security.adminSecret, "marketplace listing");
+      return ok(await upgradeServiceListing({
         serviceId: requiredLimitedString(body.serviceId, "serviceId", 120),
-        operatorAddress
+        operatorAddress,
+        tier: "featured",
+        txHash: optionalTxHash(body.txHash),
+        approvedByAdmin: true,
+        feeUsdc: optionalNonNegativeNumber(body.feeUsdc, "feeUsdc", 10_000)
+      }));
+    }
+
+    if (req.method === "POST" && path === "/api/marketplace/listing/upgrade") {
+      const operatorAddress = requiredAddress(body.operatorAddress, "operatorAddress");
+      assertTokenAddress(auth, operatorAddress, "operatorAddress");
+      const tier = requiredListingTier(body.tier);
+      const approvedByAdmin = tier === "featured"
+        ? (assertSharedSecret(header(req, "x-admin-secret"), config.security.adminSecret, "marketplace listing"), true)
+        : false;
+      return ok(await upgradeServiceListing({
+        serviceId: requiredLimitedString(body.serviceId, "serviceId", 120),
+        operatorAddress,
+        tier,
+        txHash: optionalTxHash(body.txHash),
+        approvedByAdmin,
+        feeUsdc: optionalNonNegativeNumber(body.feeUsdc, "feeUsdc", 10_000)
       }));
     }
 
@@ -895,6 +1000,27 @@ export async function handleAppRequest(req: AppRequest): Promise<AppResponse> {
 
     if (req.method === "GET" && path === "/api/revenue") {
       return ok(await platformRevenueDashboard());
+    }
+
+    if (req.method === "GET" && path === "/api/revenue/export.csv") {
+      const operator = requiredAddress(url.searchParams.get("operator"), "operator");
+      assertTokenAddress(auth, operator, "operator");
+      const csv = await revenueExportCsv(operator);
+      return response(200, csv.body, csvHeaders("nexora-revenue.csv"));
+    }
+
+    if (req.method === "GET" && path === "/api/receipts/export.csv") {
+      const operator = requiredAddress(url.searchParams.get("operator"), "operator");
+      assertTokenAddress(auth, operator, "operator");
+      const csv = await receiptsExportCsv(operator);
+      return response(200, csv.body, csvHeaders("nexora-receipts.csv"));
+    }
+
+    if (req.method === "GET" && path === "/api/indexer/events/export.csv") {
+      const operator = requiredAddress(url.searchParams.get("operator"), "operator");
+      assertTokenAddress(auth, operator, "operator");
+      const csv = await indexerEventsExportCsv(operator);
+      return response(200, csv.body, csvHeaders("nexora-indexer-events.csv"));
     }
 
     if (req.method === "GET" && path === "/api/gateway/balances") {
@@ -1060,7 +1186,7 @@ export function corsHeaders(origin?: string) {
     "access-control-allow-origin": corsOrigin(origin),
     "access-control-allow-methods": "GET,POST,PATCH,HEAD,OPTIONS",
     "access-control-allow-headers": "content-type,authorization,payment-signature,x-payment,x-accept-payment,x402-version,x-admin-secret,x-webhook-secret,x-indexer-secret,x-telegram-bot-api-secret-token",
-    "access-control-expose-headers": "payment-required,payment-response,x-accept-payment,x-payment-response,x402-version",
+    "access-control-expose-headers": "payment-required,payment-response,x-accept-payment,x-payment-response,x402-version,content-disposition",
     "vary": "Origin"
   };
 }
@@ -1069,8 +1195,8 @@ function ok(body: unknown) {
   return response(200, body);
 }
 
-function response(status: number, body: unknown): AppResponse {
-  return {status, body};
+function response(status: number, body: unknown, headers?: Record<string, string>): AppResponse {
+  return {status, body, headers};
 }
 
 function statusFromError(error: unknown) {
@@ -1240,6 +1366,12 @@ function optionalAutomationAction(value: unknown) {
   const action = requiredLimitedString(value, "action", 40);
   if (action === "notify" || action === "pause_agent") return action;
   throw new Error("automation action is invalid");
+}
+
+function requiredListingTier(value: unknown): "verified" | "featured" {
+  const tier = requiredLimitedString(value, "tier", 40);
+  if (tier === "verified" || tier === "featured") return tier;
+  throw new Error("listing tier must be verified or featured");
 }
 
 function optionalAutomationParams(value: unknown) {
@@ -1741,6 +1873,107 @@ function requestHashForSimulation(agentId: string, serviceId: string, units: num
   return `0x${encoded}`;
 }
 
+async function recordVerifiedSdkSettlement(input: {
+  network: string;
+  txHash: string;
+  nonce: `0x${string}`;
+  seller: string;
+  verification: Awaited<ReturnType<typeof verifySettlementTx>>;
+}) {
+  if (!input.verification.verified) return null;
+  const net = settlementNetwork(input.network);
+  if (!net) throw new Error(`x402 settlement contract is not configured for ${input.network}`);
+  const grossUsdc = roundUsdc(input.verification.grossAmountUsdc ?? 0);
+  const feeUsdc = roundUsdc(input.verification.platformFeeUsdc ?? 0);
+  const netUsdc = roundUsdc(Math.max(0, grossUsdc - feeUsdc));
+  const feeBps = grossUsdc > 0 ? Math.round((feeUsdc / grossUsdc) * 10_000) : config.monetization.sdkSettlementFeeBps;
+  const payer = input.verification.payer ?? zeroAddress;
+  const seller = input.verification.seller ?? input.seller;
+  const requestHash = `sdk-settlement:${net.chainId}:${input.nonce.toLowerCase()}`;
+  const now = new Date().toISOString();
+  const payment: PaymentRecord = {
+    id: crypto.randomUUID(),
+    authorizationId: requestHash,
+    serviceId: `sdk-settlement:${net.network}`,
+    serviceName: "Nexora SDK settlement",
+    payer,
+    agentId: null,
+    agentWallet: null,
+    publisherAddress: seller,
+    amountUsdc: grossUsdc,
+    grossAmountUsdc: grossUsdc,
+    platformFeeUsdc: feeUsdc,
+    publisherNetUsdc: netUsdc,
+    facilitatorFeeBps: feeBps,
+    units: 1,
+    requestHash,
+    status: "settled",
+    policyReason: null,
+    txHash: input.txHash,
+    external: {
+      provider: "nexora_sdk",
+      serviceUrl: "nexora://x402/settlement",
+      chain: net.label,
+      chainId: net.chainId,
+      network: net.network,
+      paymentScheme: "exact:eip3009:nexora-contract",
+      resultSummary: "Nexora SDK settlement fee split",
+      accountingStatus: "recorded",
+      accountingTxHashes: [input.txHash],
+      accountingAttempts: 1,
+      lastAccountingError: null,
+      settlementId: input.nonce,
+      reservationStatus: "finalized",
+      assetSymbol: "USDC"
+    },
+    createdAt: now,
+    settledAt: now
+  };
+
+  let receiptId = payment.id;
+  try {
+    await insertPayment(payment, (store) => {
+      pushNotification(store, {
+        operatorAddress: seller,
+        title: "SDK settlement fee recorded",
+        detail: `${grossUsdc} USDC gross · ${feeUsdc} USDC Nexora fee`,
+        kind: "payment",
+        txHash: input.txHash,
+        receiptId: payment.id,
+        actionHref: `/receipts/${payment.id}`
+      });
+    });
+  } catch (error) {
+    if (!(error instanceof RequestHashConflictError)) throw error;
+    const store = await readStore();
+    receiptId = store.payments.find((item) => item.requestHash === requestHash)?.id ?? payment.id;
+  }
+
+  await recordRevenue({
+    id: `sdk-settlement:${input.txHash.toLowerCase()}`,
+    source: "sdk_settlement_fee",
+    kind: "revenue",
+    status: "settled",
+    payer,
+    seller,
+    grossUsdc,
+    feeUsdc,
+    netUsdc,
+    feeBps,
+    chainId: net.chainId,
+    txHash: input.txHash,
+    token: "USDC",
+    metadata: {
+      network: net.network,
+      nonce: input.nonce,
+      settlementContract: net.contract
+    },
+    createdAt: now
+  });
+
+  return {receiptId};
+}
+
 async function developerDashboard(address: string) {
   const store = await readStore();
   const lower = address.toLowerCase();
@@ -1752,6 +1985,12 @@ async function developerDashboard(address: string) {
   const hasAnalytics = isPlanActive(store.subscriptions, lower, "developer_analytics");
   const platformRevenue = settled.reduce((sum, payment) => sum + (payment.platformFeeUsdc ?? 0), 0);
   const grossRevenue = settled.reduce((sum, payment) => sum + (payment.grossAmountUsdc ?? payment.amountUsdc), 0);
+  const hostedUsage = store.revenueRecords.filter((record) => (
+    record.source === "hosted_facilitator_usage"
+    && record.status !== "failed"
+    && (record.payer?.toLowerCase() === lower || record.seller?.toLowerCase() === lower)
+  ));
+  const hostedUsageVolume = hostedUsage.reduce((sum, record) => sum + record.grossUsdc, 0);
   return {
     address,
     services,
@@ -1766,9 +2005,229 @@ async function developerDashboard(address: string) {
       grossRevenueUsdc: hasAnalytics ? grossRevenue : 0,
       platformRevenueUsdc: hasAnalytics ? platformRevenue : 0,
       netRevenueUsdc: hasAnalytics ? grossRevenue - platformRevenue : 0,
-      activeEscrows: escrows.filter((escrow) => escrow.status !== "released" && escrow.status !== "cancelled").length
+      activeEscrows: escrows.filter((escrow) => escrow.status !== "released" && escrow.status !== "cancelled").length,
+      hostedFacilitatorUsageCount: hasAnalytics ? hostedUsage.length : 0,
+      hostedFacilitatorVolumeUsdc: hasAnalytics ? roundUsdc(hostedUsageVolume) : 0
     }
   };
+}
+
+async function revenueExportCsv(operator: string) {
+  const store = await requireExportPlan(operator, ["developer_analytics", "enterprise_policy"], "Revenue export requires Developer Analytics or Enterprise Policy.");
+  const lower = operator.toLowerCase();
+  const rows = [
+    ...store.revenueRecords
+      .filter((record) => revenueRecordMatchesOperator(record, lower))
+      .map((record) => ({
+        source: record.source,
+        kind: record.kind,
+        status: record.status,
+        grossUsdc: record.grossUsdc,
+        feeUsdc: record.feeUsdc,
+        netUsdc: record.netUsdc,
+        feeBps: record.feeBps ?? "",
+        chainId: record.chainId ?? "",
+        txHash: record.txHash ?? "",
+        token: record.token ?? "USDC",
+        venue: record.venue ?? "",
+        counterparty: counterpartyFor(record.payer, record.seller, lower),
+        createdAt: record.createdAt,
+        metadata: JSON.stringify(record.metadata ?? {})
+      })),
+    ...store.payments
+      .filter((payment) => paymentMatchesOperator(payment, lower))
+      .map((payment) => ({
+        source: payment.external?.provider ?? "x402_marketplace",
+        kind: "revenue",
+        status: payment.status,
+        grossUsdc: payment.grossAmountUsdc ?? payment.amountUsdc,
+        feeUsdc: payment.platformFeeUsdc ?? 0,
+        netUsdc: payment.publisherNetUsdc ?? Math.max(0, (payment.grossAmountUsdc ?? payment.amountUsdc) - (payment.platformFeeUsdc ?? 0)),
+        feeBps: payment.facilitatorFeeBps ?? "",
+        chainId: payment.external?.chainId ?? "",
+        txHash: payment.txHash ?? "",
+        token: payment.external?.assetSymbol ?? "USDC",
+        venue: payment.external?.chain ?? payment.external?.network ?? "",
+        counterparty: counterpartyFor(payment.payer, payment.publisherAddress, lower),
+        createdAt: payment.settledAt ?? payment.createdAt,
+        metadata: JSON.stringify({
+          paymentId: payment.id,
+          serviceId: payment.serviceId,
+          serviceName: payment.serviceName,
+          requestHash: payment.requestHash
+        })
+      }))
+  ].sort((a, b) => Date.parse(String(b.createdAt)) - Date.parse(String(a.createdAt)));
+  await recordExportUsage(operator, "revenue", rows.length);
+  return {
+    body: toCsv(rows, [
+      "source",
+      "kind",
+      "status",
+      "grossUsdc",
+      "feeUsdc",
+      "netUsdc",
+      "feeBps",
+      "chainId",
+      "txHash",
+      "token",
+      "venue",
+      "counterparty",
+      "createdAt",
+      "metadata"
+    ])
+  };
+}
+
+async function receiptsExportCsv(operator: string) {
+  const store = await requireExportPlan(operator, ["developer_analytics", "enterprise_policy"], "Receipt export requires Developer Analytics or Enterprise Policy.");
+  const lower = operator.toLowerCase();
+  const rows = store.payments
+    .filter((payment) => paymentMatchesOperator(payment, lower))
+    .sort((a, b) => Date.parse(b.settledAt ?? b.createdAt) - Date.parse(a.settledAt ?? a.createdAt))
+    .map((payment) => ({
+      id: payment.id,
+      status: payment.status,
+      serviceName: payment.serviceName,
+      amountUsdc: payment.amountUsdc,
+      grossUsdc: payment.grossAmountUsdc ?? payment.amountUsdc,
+      platformFeeUsdc: payment.platformFeeUsdc ?? 0,
+      publisherNetUsdc: payment.publisherNetUsdc ?? "",
+      payer: payment.payer,
+      publisherAddress: payment.publisherAddress,
+      agentId: payment.agentId ?? "",
+      agentWallet: payment.agentWallet ?? "",
+      txHash: payment.txHash ?? "",
+      network: payment.external?.network ?? payment.external?.chain ?? "",
+      paymentScheme: payment.external?.paymentScheme ?? "",
+      requestHash: payment.requestHash,
+      createdAt: payment.createdAt,
+      settledAt: payment.settledAt ?? ""
+    }));
+  await recordExportUsage(operator, "receipts", rows.length);
+  return {
+    body: toCsv(rows, [
+      "id",
+      "status",
+      "serviceName",
+      "amountUsdc",
+      "grossUsdc",
+      "platformFeeUsdc",
+      "publisherNetUsdc",
+      "payer",
+      "publisherAddress",
+      "agentId",
+      "agentWallet",
+      "txHash",
+      "network",
+      "paymentScheme",
+      "requestHash",
+      "createdAt",
+      "settledAt"
+    ])
+  };
+}
+
+async function indexerEventsExportCsv(operator: string) {
+  await requireExportPlan(operator, ["enterprise_policy"], "Indexer event export requires Enterprise Policy.");
+  const onchain = await indexedAnalytics();
+  const rows = onchain.recentEvents.map((event) => ({
+    id: event.id,
+    chainId: event.chainId,
+    contract: event.contract,
+    event: event.event,
+    address: event.address,
+    blockNumber: event.blockNumber,
+    transactionHash: event.transactionHash,
+    logIndex: event.logIndex,
+    amountUsdc: event.amountUsdc ?? "",
+    feeUsdc: event.feeUsdc ?? "",
+    actor: event.actor ?? "",
+    counterparty: event.counterparty ?? "",
+    createdAt: event.createdAt,
+    args: JSON.stringify(event.args)
+  }));
+  await recordExportUsage(operator, "indexer_events", rows.length);
+  return {
+    body: toCsv(rows, [
+      "id",
+      "chainId",
+      "contract",
+      "event",
+      "address",
+      "blockNumber",
+      "transactionHash",
+      "logIndex",
+      "amountUsdc",
+      "feeUsdc",
+      "actor",
+      "counterparty",
+      "createdAt",
+      "args"
+    ])
+  };
+}
+
+async function requireExportPlan(operator: string, plans: string[], message: string) {
+  const store = await readStore();
+  const lower = operator.toLowerCase();
+  if (plans.some((plan) => isPlanActive(store.subscriptions, lower, plan))) return store;
+  const error = new Error(message);
+  (error as Error & {status?: number}).status = 402;
+  throw error;
+}
+
+async function recordExportUsage(operator: string, exportType: string, rowCount: number) {
+  await recordRevenue({
+    source: "receipt_export",
+    kind: "usage",
+    status: "recorded",
+    payer: operator,
+    seller: null,
+    grossUsdc: 0,
+    feeUsdc: 0,
+    netUsdc: 0,
+    feeBps: 0,
+    chainId: config.arc.chainId,
+    token: "USDC",
+    metadata: {exportType, rowCount}
+  });
+}
+
+function paymentMatchesOperator(payment: PaymentRecord, lowerOperator: string) {
+  return payment.payer.toLowerCase() === lowerOperator
+    || payment.publisherAddress.toLowerCase() === lowerOperator
+    || payment.agentWallet?.toLowerCase() === lowerOperator;
+}
+
+function revenueRecordMatchesOperator(record: {payer?: string | null; seller?: string | null}, lowerOperator: string) {
+  return record.payer?.toLowerCase() === lowerOperator || record.seller?.toLowerCase() === lowerOperator;
+}
+
+function counterpartyFor(payer: string | null | undefined, seller: string | null | undefined, lowerOperator: string) {
+  if (seller?.toLowerCase() === lowerOperator) return payer ?? "";
+  if (payer?.toLowerCase() === lowerOperator) return seller ?? "";
+  return seller ?? payer ?? "";
+}
+
+function csvHeaders(filename: string) {
+  return {
+    "content-type": "text/csv; charset=utf-8",
+    "content-disposition": `attachment; filename="${filename}"`
+  };
+}
+
+function toCsv<T extends Record<string, unknown>>(rows: T[], columns: string[]) {
+  return [
+    columns.join(","),
+    ...rows.map((row) => columns.map((column) => csvCell(row[column])).join(","))
+  ].join("\n");
+}
+
+function csvCell(value: unknown) {
+  if (value === null || value === undefined) return "";
+  const text = typeof value === "string" ? value : String(value);
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, "\"\"")}"` : text;
 }
 
 function isPlanActive(subscriptions: Array<{operatorAddress: string; plan: string; status: string; currentPeriodEnd?: string | null}>, operator: string, plan: string) {
@@ -1816,6 +2275,19 @@ async function platformRevenueDashboard() {
   const premiumAutomationRevenue = store.subscriptions
     .filter((subscription) => subscription.status === "active" && subscription.plan === "premium_agent_automation")
     .reduce((sum, subscription) => sum + subscription.amountUsdc, 0);
+  const enterprisePolicyRevenue = store.subscriptions
+    .filter((subscription) => subscription.status === "active" && subscription.plan === "enterprise_policy")
+    .reduce((sum, subscription) => sum + subscription.amountUsdc, 0);
+  const verifiedBuilderRevenue = store.subscriptions
+    .filter((subscription) => subscription.status === "active" && subscription.plan === "verified_builder")
+    .reduce((sum, subscription) => sum + subscription.amountUsdc, 0);
+  const sdkSettlementFees = sumRevenueRecords(store.revenueRecords, "sdk_settlement_fee", "revenue");
+  const sdkSettlementGross = sumRevenueRecords(store.revenueRecords, "sdk_settlement_fee", "volume");
+  const swapFees = sumRevenueRecords(store.revenueRecords, "swap_fee", "revenue");
+  const listingFeeRevenue = sumRevenueRecords(store.revenueRecords, "listing_fee", "revenue");
+  const whiteLabelRevenue = sumRevenueRecords(store.revenueRecords, "white_label_setup", "revenue");
+  const hostedFacilitatorUsage = store.revenueRecords.filter((record) => record.source === "hosted_facilitator_usage");
+  const receiptExportUsage = store.revenueRecords.filter((record) => record.source === "receipt_export");
   const indexedMarketplaceAvailable = onchainSummary.marketplaceSettlements > 0;
   const indexedEscrowAvailable = onchainSummary.escrowReleases > 0;
   const indexedSaveEarnAvailable = onchainSummary.saveEarnWithdrawals > 0;
@@ -1827,7 +2299,14 @@ async function platformRevenueDashboard() {
   const selectedEscrowReleaseCount = indexedEscrowAvailable
     ? onchainSummary.escrowReleases
     : store.escrows.filter((escrow) => escrow.status === "released").length;
-  const collectedFees = selectedMarketplaceFees + selectedEscrowRevenue + selectedSaveEarnFees + collectedSubscriptions;
+  const collectedFees = selectedMarketplaceFees
+    + selectedEscrowRevenue
+    + selectedSaveEarnFees
+    + collectedSubscriptions
+    + sdkSettlementFees
+    + swapFees
+    + listingFeeRevenue
+    + whiteLabelRevenue;
   const policySaves = visibleAgents.filter((agent) => agent.policy.txHash).length;
   const treasury = config.contracts.treasury;
   const onchainFeeReceipts = onchain.recentEvents
@@ -1879,6 +2358,18 @@ async function platformRevenueDashboard() {
         txHash: subscription.txHash ?? null,
         createdAt: subscription.activatedAt ?? subscription.createdAt
       })),
+    ...store.revenueRecords
+      .filter((record) => record.kind === "revenue" && record.status !== "failed" && record.feeUsdc > 0)
+      .map((record) => ({
+        id: record.id,
+        source: revenueSourceLabel(record.source),
+        label: revenueRecordLabel(record),
+        grossUsdc: record.grossUsdc,
+        feeUsdc: record.feeUsdc,
+        netUsdc: record.netUsdc,
+        txHash: record.txHash ?? null,
+        createdAt: record.createdAt
+      })),
     ...onchainFeeReceipts
   ].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   const dedupedFeeReceipts = dedupeFeeReceipts(feeReceipts);
@@ -1903,6 +2394,15 @@ async function platformRevenueDashboard() {
       bookedPlanVolumeUsdc: roundUsdc(bookedSubscriptions),
       developerAnalyticsRevenueUsdc: roundUsdc(developerAnalyticsRevenue),
       premiumAutomationRevenueUsdc: roundUsdc(premiumAutomationRevenue),
+      enterprisePolicyRevenueUsdc: roundUsdc(enterprisePolicyRevenue),
+      verifiedBuilderRevenueUsdc: roundUsdc(verifiedBuilderRevenue),
+      sdkSettlementFeesUsdc: roundUsdc(sdkSettlementFees),
+      sdkSettlementGrossUsdc: roundUsdc(sdkSettlementGross),
+      hostedFacilitatorUsageCount: hostedFacilitatorUsage.length,
+      swapFeesUsdc: roundUsdc(swapFees),
+      listingFeesUsdc: roundUsdc(listingFeeRevenue + verifiedBuilderRevenue),
+      receiptExportUsageCount: receiptExportUsage.length,
+      whiteLabelSetupRevenueUsdc: roundUsdc(whiteLabelRevenue),
       settledPayments: selectedSettlementCount,
       onchainMarketplaceSettlements: onchainSummary.marketplaceSettlements,
       onchainEscrowReleases: onchainSummary.escrowReleases,
@@ -1914,14 +2414,20 @@ async function platformRevenueDashboard() {
       {source: "x402 marketplace fees", revenueUsdc: roundUsdc(selectedMarketplaceFees), amountUsdc: roundUsdc(selectedMarketplaceFees), kind: "revenue", count: selectedSettlementCount},
       {source: "escrow fees", revenueUsdc: roundUsdc(selectedEscrowRevenue), amountUsdc: roundUsdc(selectedEscrowRevenue), kind: "revenue", count: selectedEscrowReleaseCount},
       {source: "Save/Earn fees", revenueUsdc: roundUsdc(selectedSaveEarnFees), amountUsdc: roundUsdc(selectedSaveEarnFees), kind: "revenue", count: onchainSummary.saveEarnWithdrawals},
+      {source: "SDK settlement fees", revenueUsdc: roundUsdc(sdkSettlementFees), amountUsdc: roundUsdc(sdkSettlementGross), kind: "revenue", count: store.revenueRecords.filter((record) => record.source === "sdk_settlement_fee" && record.kind === "revenue" && record.status !== "failed").length},
+      {source: "Swap fees", revenueUsdc: roundUsdc(swapFees), amountUsdc: roundUsdc(swapFees), kind: "revenue", count: store.revenueRecords.filter((record) => record.source === "swap_fee" && record.kind === "revenue" && record.status !== "failed").length},
+      {source: "Marketplace listing fees", revenueUsdc: roundUsdc(listingFeeRevenue + verifiedBuilderRevenue), amountUsdc: roundUsdc(listingFeeRevenue + verifiedBuilderRevenue), kind: "revenue", count: store.revenueRecords.filter((record) => record.source === "listing_fee" && record.kind === "revenue" && record.status !== "failed").length + store.subscriptions.filter((subscription) => subscription.status === "active" && subscription.plan === "verified_builder").length},
+      {source: "White-label setup", revenueUsdc: roundUsdc(whiteLabelRevenue), amountUsdc: roundUsdc(whiteLabelRevenue), kind: "revenue", count: store.revenueRecords.filter((record) => record.source === "white_label_setup" && record.kind === "revenue" && record.status !== "failed").length},
       {source: "Developer analytics monthly", revenueUsdc: roundUsdc(developerAnalyticsRevenue), amountUsdc: roundUsdc(developerAnalyticsRevenue), kind: "revenue", count: store.subscriptions.filter((subscription) => subscription.status === "active" && subscription.plan === "developer_analytics").length},
       {source: "Premium agent automation monthly", revenueUsdc: roundUsdc(premiumAutomationRevenue), amountUsdc: roundUsdc(premiumAutomationRevenue), kind: "revenue", count: store.subscriptions.filter((subscription) => subscription.status === "active" && subscription.plan === "premium_agent_automation").length},
-      {source: "other active plan revenue", revenueUsdc: roundUsdc(Math.max(0, collectedSubscriptions - developerAnalyticsRevenue - premiumAutomationRevenue)), amountUsdc: roundUsdc(Math.max(0, collectedSubscriptions - developerAnalyticsRevenue - premiumAutomationRevenue)), kind: "revenue", count: store.subscriptions.filter((subscription) => subscription.status === "active" && subscription.plan !== "developer_analytics" && subscription.plan !== "premium_agent_automation").length},
+      {source: "Enterprise policy monthly", revenueUsdc: roundUsdc(enterprisePolicyRevenue), amountUsdc: roundUsdc(enterprisePolicyRevenue), kind: "revenue", count: store.subscriptions.filter((subscription) => subscription.status === "active" && subscription.plan === "enterprise_policy").length},
+      {source: "other active plan revenue", revenueUsdc: roundUsdc(Math.max(0, collectedSubscriptions - developerAnalyticsRevenue - premiumAutomationRevenue - enterprisePolicyRevenue - verifiedBuilderRevenue)), amountUsdc: roundUsdc(Math.max(0, collectedSubscriptions - developerAnalyticsRevenue - premiumAutomationRevenue - enterprisePolicyRevenue - verifiedBuilderRevenue)), kind: "revenue", count: store.subscriptions.filter((subscription) => subscription.status === "active" && !["developer_analytics", "premium_agent_automation", "enterprise_policy", "verified_builder"].includes(subscription.plan)).length},
       {source: "booked plan volume", revenueUsdc: 0, amountUsdc: roundUsdc(bookedSubscriptions), kind: "volume", count: store.subscriptions.length},
       {source: "x402 facilitator volume", revenueUsdc: 0, amountUsdc: roundUsdc(facilitatorVolume), kind: "volume", count: store.facilitatorEvents.filter((event) => event.kind === "settle" && event.status === "success").length},
+      {source: "hosted facilitator usage", revenueUsdc: 0, amountUsdc: roundUsdc(sumRevenueRecords(store.revenueRecords, "hosted_facilitator_usage", "usage")), kind: "usage", count: hostedFacilitatorUsage.length},
+      {source: "receipt/reconciliation exports", revenueUsdc: 0, amountUsdc: 0, kind: "usage", count: receiptExportUsage.length},
       {source: "Save/Earn deposit volume", revenueUsdc: 0, amountUsdc: onchainSummary.saveEarnDepositVolumeUsdc, kind: "volume", count: onchainSummary.saveEarnDeposits},
-      {source: "Save/Earn withdrawal volume", revenueUsdc: 0, amountUsdc: onchainSummary.saveEarnWithdrawalVolumeUsdc, kind: "volume", count: onchainSummary.saveEarnWithdrawals},
-      {source: "Swap fees", revenueUsdc: 0, amountUsdc: 0, kind: "revenue", count: 0}
+      {source: "Save/Earn withdrawal volume", revenueUsdc: 0, amountUsdc: onchainSummary.saveEarnWithdrawalVolumeUsdc, kind: "volume", count: onchainSummary.saveEarnWithdrawals}
     ]
   };
 }
@@ -1941,6 +2447,39 @@ function dedupeFeeReceipts<T extends {id: string; txHash?: string | null; source
     seen.add(key);
     return true;
   });
+}
+
+function sumRevenueRecords(records: RevenueRecord[], source: RevenueRecord["source"], mode: "revenue" | "volume" | "usage") {
+  return records
+    .filter((record) => record.source === source && record.status !== "failed")
+    .filter((record) => mode === "volume" || record.kind === mode)
+    .reduce((sum, record) => sum + (mode === "revenue" ? record.feeUsdc : record.grossUsdc), 0);
+}
+
+function revenueSourceLabel(source: RevenueRecord["source"]) {
+  switch (source) {
+    case "sdk_settlement_fee":
+      return "SDK settlement";
+    case "hosted_facilitator_usage":
+      return "hosted facilitator";
+    case "swap_fee":
+      return "swap";
+    case "receipt_export":
+      return "receipt export";
+    case "listing_fee":
+      return "marketplace listing";
+    case "white_label_setup":
+      return "white-label setup";
+    default:
+      return source;
+  }
+}
+
+function revenueRecordLabel(record: RevenueRecord) {
+  if (typeof record.metadata?.serviceName === "string") return record.metadata.serviceName;
+  if (typeof record.metadata?.exportType === "string") return `${record.metadata.exportType} export`;
+  if (typeof record.metadata?.network === "string") return record.metadata.network;
+  return revenueSourceLabel(record.source);
 }
 
 async function verifyPlanPayment(input: {operatorAddress: string; plan: string; txHash: string; chainId: number}) {

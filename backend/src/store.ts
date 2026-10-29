@@ -76,6 +76,10 @@ export type ServiceRecord = {
   manifest: ServiceManifest;
   active: boolean;
   featured: boolean;
+  listingTier?: "basic" | "verified" | "featured";
+  verifiedUntil?: string | null;
+  featuredUntil?: string | null;
+  listingPaymentTxHash?: string | null;
   txHash?: string | null;
   createdAt: string;
   archivedAt?: string | null;
@@ -159,7 +163,7 @@ export type PaymentRecord = {
   memo?: NexoraStructuredMemo | null;
   txHash?: string | null;
   external?: {
-    provider: "circle_agent_marketplace" | "meridian";
+    provider: "circle_agent_marketplace" | "meridian" | "nexora_sdk";
     serviceUrl: string;
     chain: string;
     chainId?: number | null;
@@ -488,13 +492,47 @@ export type FacilitatorEventRecord = {
   createdAt: string;
 };
 
+export type RevenueRecord = {
+  id: string;
+  source:
+    | "sdk_settlement_fee"
+    | "hosted_facilitator_usage"
+    | "swap_fee"
+    | "receipt_export"
+    | "listing_fee"
+    | "white_label_setup";
+  kind: "revenue" | "usage" | "volume";
+  status: "recorded" | "settled" | "failed";
+  payer?: string | null;
+  seller?: string | null;
+  grossUsdc: number;
+  feeUsdc: number;
+  netUsdc: number;
+  feeBps?: number | null;
+  chainId?: number | null;
+  txHash?: string | null;
+  token?: string | null;
+  venue?: string | null;
+  metadata?: Record<string, unknown>;
+  createdAt: string;
+};
+
 export type IndexedChainEventRecord = {
   id: string;
   chainId: number;
-  contract: "x402Ledger" | "nexoraEscrow" | "saveEarnVault" | "yieldRouter" | "policyRegistry";
+  contract:
+    | "x402Ledger"
+    | "nexoraEscrow"
+    | "saveEarnVault"
+    | "yieldRouter"
+    | "policyRegistry"
+    | "perpsV2Settlement"
+    | "perpsV2Clearinghouse";
   event: string;
   address: string;
   blockNumber: number;
+  /** Unix seconds of the block, captured at index time for wall-clock windows (e.g. 24h volume). */
+  blockTimestamp?: number;
   transactionHash: string;
   logIndex: number;
   args: Record<string, string | number | boolean | null>;
@@ -543,6 +581,7 @@ export type StoreShape = {
   emailVerificationChallenges: EmailVerificationChallengeRecord[];
   notificationDeliveries: NotificationDeliveryRecord[];
   facilitatorEvents: FacilitatorEventRecord[];
+  revenueRecords: RevenueRecord[];
   indexedEvents: IndexedChainEventRecord[];
   indexerCursors: IndexerCursorRecord[];
   approvalRequests: AgentApprovalRequestRecord[];
@@ -587,6 +626,32 @@ export async function updateStore<T>(mutate: (store: StoreShape) => T | Promise<
 
 export async function assertStoreReady() {
   await readStore();
+}
+
+export async function recordRevenue(input: Omit<RevenueRecord, "id" | "createdAt"> & {
+  id?: string;
+  createdAt?: string;
+}) {
+  return updateStore((store) => {
+    const record = normalizeRevenueRecord({
+      id: input.id ?? crypto.randomUUID(),
+      createdAt: input.createdAt ?? new Date().toISOString(),
+      ...input
+    });
+    const existingIndex = store.revenueRecords.findIndex((item) => revenueRecordKey(item) === revenueRecordKey(record));
+    if (existingIndex >= 0) {
+      store.revenueRecords[existingIndex] = {
+        ...store.revenueRecords[existingIndex],
+        ...record,
+        id: store.revenueRecords[existingIndex].id,
+        createdAt: store.revenueRecords[existingIndex].createdAt
+      };
+      return store.revenueRecords[existingIndex];
+    }
+    store.revenueRecords.unshift(record);
+    store.revenueRecords = store.revenueRecords.slice(0, config.monetization.hostedUsageRetention);
+    return record;
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -1874,6 +1939,7 @@ function emptyStore(): StoreShape {
     emailVerificationChallenges: [],
     notificationDeliveries: [],
     facilitatorEvents: [],
+    revenueRecords: [],
     indexedEvents: [],
     indexerCursors: [],
     paymentIntents: [],
@@ -1884,6 +1950,7 @@ function emptyStore(): StoreShape {
 function normalizeStore(value: unknown): StoreShape {
   const store = {...emptyStore(), ...(value && typeof value === "object" ? value : {})} as StoreShape;
   store.facilitatorEvents = Array.isArray(store.facilitatorEvents) ? store.facilitatorEvents : [];
+  store.revenueRecords = Array.isArray(store.revenueRecords) ? store.revenueRecords.map(normalizeRevenueRecord) : [];
   store.indexedEvents = Array.isArray(store.indexedEvents) ? store.indexedEvents : [];
   store.indexerCursors = Array.isArray(store.indexerCursors) ? store.indexerCursors : [];
   store.paymentIntents = Array.isArray(store.paymentIntents) ? store.paymentIntents.map(normalizePaymentIntent) : [];
@@ -1901,16 +1968,24 @@ function normalizeStore(value: unknown): StoreShape {
   store.earnOptimizerRuns = Array.isArray(store.earnOptimizerRuns)
     ? store.earnOptimizerRuns.map(normalizeEarnOptimizerRun)
     : [];
-  store.services = store.services.map((service) => ({
-    ...service,
-    manifest: service.manifest ?? defaultManifestForService(service.name, service.endpointHash),
-    // Legacy services predating multi-chain settlement were all on Arc. Default
-    // missing values to Arc's chain id so their fee verification stays correct.
-    settlementChainId: service.settlementChainId ?? (service.chainServiceId !== null ? config.arc.chainId : null),
-    archivedAt: service.archivedAt ?? null,
-    archiveReason: service.archiveReason ?? null,
-    trust: service.trust ?? null
-  }));
+  store.services = store.services.map((service) => {
+    const listingTier = normalizeListingTier(service);
+    return {
+      ...service,
+      manifest: service.manifest ?? defaultManifestForService(service.name, service.endpointHash),
+      // Legacy services predating multi-chain settlement were all on Arc. Default
+      // missing values to Arc's chain id so their fee verification stays correct.
+      settlementChainId: service.settlementChainId ?? (service.chainServiceId !== null ? config.arc.chainId : null),
+      featured: Boolean(service.featured || listingTier === "featured"),
+      listingTier,
+      verifiedUntil: validIsoOrNull(service.verifiedUntil),
+      featuredUntil: validIsoOrNull(service.featuredUntil),
+      listingPaymentTxHash: service.listingPaymentTxHash ?? null,
+      archivedAt: service.archivedAt ?? null,
+      archiveReason: service.archiveReason ?? null,
+      trust: service.trust ?? null
+    };
+  });
   store.agents = store.agents.map((agent) => ({
     ...agent,
     walletKind: agent.walletKind === "external_eoa" ? "external_eoa" : "circle_developer",
@@ -1968,6 +2043,52 @@ function normalizeEarnOptimizerRun(value: EarnOptimizerRunRecord): EarnOptimizer
     txHash: value.txHash ?? null,
     createdAt: value.createdAt ?? new Date().toISOString()
   };
+}
+
+function normalizeRevenueRecord(value: RevenueRecord): RevenueRecord {
+  const now = new Date().toISOString();
+  const source = (
+    value.source === "sdk_settlement_fee"
+    || value.source === "hosted_facilitator_usage"
+    || value.source === "swap_fee"
+    || value.source === "receipt_export"
+    || value.source === "listing_fee"
+    || value.source === "white_label_setup"
+  ) ? value.source : "hosted_facilitator_usage";
+  const kind = value.kind === "revenue" || value.kind === "volume" ? value.kind : "usage";
+  const status = value.status === "settled" || value.status === "failed" ? value.status : "recorded";
+  const grossUsdc = Number(value.grossUsdc || 0);
+  const feeUsdc = Number(value.feeUsdc || 0);
+  const netUsdc = Number(value.netUsdc || 0);
+  return {
+    id: String(value.id ?? crypto.randomUUID()),
+    source,
+    kind,
+    status,
+    payer: value.payer ?? null,
+    seller: value.seller ?? null,
+    grossUsdc: Number.isFinite(grossUsdc) ? roundUsdc(grossUsdc) : 0,
+    feeUsdc: Number.isFinite(feeUsdc) ? roundUsdc(feeUsdc) : 0,
+    netUsdc: Number.isFinite(netUsdc) ? roundUsdc(netUsdc) : 0,
+    feeBps: Number.isFinite(Number(value.feeBps)) ? Number(value.feeBps) : null,
+    chainId: Number.isFinite(Number(value.chainId)) ? Number(value.chainId) : null,
+    txHash: value.txHash ?? null,
+    token: value.token ?? null,
+    venue: value.venue ?? null,
+    metadata: value.metadata && typeof value.metadata === "object" && !Array.isArray(value.metadata) ? value.metadata : {},
+    createdAt: validIsoOrNull(value.createdAt) ?? now
+  };
+}
+
+function revenueRecordKey(record: Pick<RevenueRecord, "source" | "txHash" | "id">) {
+  return record.txHash
+    ? `${record.source}:tx:${record.txHash.toLowerCase()}`
+    : `${record.source}:id:${record.id}`;
+}
+
+function normalizeListingTier(service: Pick<ServiceRecord, "listingTier" | "featured">) {
+  if (service.listingTier === "featured" || service.listingTier === "verified") return service.listingTier;
+  return service.featured ? "featured" : "basic";
 }
 
 function normalizePaymentRecord(payment: PaymentRecord): PaymentRecord {

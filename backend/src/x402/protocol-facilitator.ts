@@ -1,7 +1,7 @@
 import {createPublicClient, createWalletClient, encodeFunctionData, http, isAddress, parseAbi, verifyTypedData, type Address, type Hex} from "viem";
 import {privateKeyToAccount} from "viem/accounts";
 import {config} from "../config.js";
-import {insertPayment, pushNotification, readStore, RequestHashConflictError, updatePaymentById, updateStore} from "../store.js";
+import {insertPayment, pushNotification, readStore, recordRevenue, RequestHashConflictError, updatePaymentById, updateStore} from "../store.js";
 
 const transferWithAuthorizationAbi = parseAbi([
   "function transferWithAuthorization(address from,address to,uint256 value,uint256 validAfter,uint256 validBefore,bytes32 nonce,uint8 v,bytes32 r,bytes32 s)"
@@ -160,9 +160,11 @@ export async function settleFacilitatorPayment(input: FacilitatorInput) {
   const parsed = parseFacilitatorInput(input);
   const network = requiredNetwork(parsed.requirements.network);
   if (!config.facilitator.privateKey) {
+    const errorReason = "Nexora facilitator settlement is temporarily unavailable.";
+    await recordFacilitatorEvent(parsed, "settle", "failed", {reason: errorReason});
     return {
       success: false,
-      errorReason: "Nexora facilitator settlement is temporarily unavailable.",
+      errorReason,
       payer: parsed.authorization.from
     };
   }
@@ -230,6 +232,7 @@ async function recordFacilitatorEvent(
   extra: {reason?: string | null; txHash?: string | null} = {}
 ) {
   const amountUsdc = Number(input.authorization.value) / 1_000_000;
+  const network = requiredNetwork(input.requirements.network);
   await updateStore((store) => {
     store.facilitatorEvents.push({
       id: crypto.randomUUID(),
@@ -247,6 +250,26 @@ async function recordFacilitatorEvent(
     });
     if (store.facilitatorEvents.length > 500) {
       store.facilitatorEvents = store.facilitatorEvents.slice(-500);
+    }
+  });
+  await recordRevenue({
+    source: "hosted_facilitator_usage",
+    kind: "usage",
+    status: status === "success" ? "recorded" : "failed",
+    payer: input.authorization.from,
+    seller: input.authorization.to,
+    grossUsdc: amountUsdc,
+    feeUsdc: 0,
+    netUsdc: amountUsdc,
+    feeBps: 0,
+    chainId: network.chainId,
+    txHash: extra.txHash ?? null,
+    token: "USDC",
+    metadata: {
+      action: kind,
+      network: input.requirements.network,
+      requestHash: input.requestHash,
+      reason: extra.reason ?? null
     }
   });
 }

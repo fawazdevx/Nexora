@@ -17,7 +17,7 @@ type VercelRequestLike = {
 type VercelResponseLike = {
   setHeader(key: string, value: string): void;
   status(status: number): {
-    end(): void;
+    end(body?: unknown): void;
     json(body: unknown): void;
   };
 };
@@ -42,6 +42,10 @@ export default async function handler(req: VercelRequestLike, res: VercelRespons
 
   if (result.body === undefined) {
     res.status(result.status).end();
+    return;
+  }
+  if (typeof result.body === "string") {
+    res.status(result.status).end(result.body);
     return;
   }
 
