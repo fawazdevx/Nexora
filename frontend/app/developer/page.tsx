@@ -24,11 +24,13 @@ type DeveloperDashboard = {
     publishedServices: number;
     totalExecutions: number;
     grossRevenueUsdc: number;
-    platformRevenueUsdc: number;
-    netRevenueUsdc: number;
-    activeEscrows: number;
-  };
-};
+	    platformRevenueUsdc: number;
+	    netRevenueUsdc: number;
+	    activeEscrows: number;
+	    hostedFacilitatorUsageCount?: number;
+	    hostedFacilitatorVolumeUsdc?: number;
+	  };
+	};
 
 const RANGES: Array<{key: string; label: string; days: number | null}> = [
   {key: "7d", label: "7D", days: 7},
@@ -154,11 +156,34 @@ export default function DeveloperDashboardPage() {
         <span className="text-xs text-slate-500">Showing {rangeDays ? `last ${rangeDays} days` : "all time"}</span>
       </div>
 
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatMetric variant="panel" icon={Store} label="Services" value={services.length} loading={loading} />
-        <StatMetric variant="panel" icon={Activity} label="Executions" value={settled.length} loading={loading} />
-        <StatMetric variant="panel" icon={CircleDollarSign} label="Gross USDC" value={gross} prefix="$" decimals={2} loading={loading} />
-        <StatMetric variant="panel" icon={Landmark} label="Net to you" value={net} prefix="$" decimals={2} loading={loading} accent />
+	      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+	        <StatMetric variant="panel" icon={Store} label="Services" value={services.length} loading={loading} />
+	        <StatMetric variant="panel" icon={Activity} label="Executions" value={settled.length} loading={loading} />
+	        <StatMetric variant="panel" icon={CircleDollarSign} label="Gross USDC" value={gross} prefix="$" decimals={2} loading={loading} />
+	        <StatMetric variant="panel" icon={Landmark} label="Net to you" value={net} prefix="$" decimals={2} loading={loading} accent />
+	        <StatMetric variant="panel" icon={Code2} label="Hosted usage" value={dashboard?.summary.hostedFacilitatorUsageCount ?? 0} loading={loading} />
+	        <StatMetric variant="panel" icon={Play} label="Facilitator volume" value={dashboard?.summary.hostedFacilitatorVolumeUsdc ?? 0} prefix="$" decimals={2} loading={loading} />
+	      </section>
+
+      <section className="panel relative overflow-hidden">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(110,231,183,0.12),transparent_38%)]" />
+        <div className="relative grid gap-5 lg:grid-cols-[1fr_0.8fr]">
+          <div>
+            <p className="section-kicker">Enterprise option</p>
+            <h2 className="mt-2 text-xl font-bold text-white">White-label settlement contracts</h2>
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">
+              Teams can run a branded settlement surface with custom fee bps, their own seller treasury, branded receipts, a dedicated dashboard, and Nexora upgrade support. This is manual onboarding for now, not self-serve deployment.
+            </p>
+          </div>
+          <div className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-1">
+            {["Custom fee routing", "Branded public receipts", "Dedicated analytics", "Deployment support"].map((item) => (
+              <div key={item} className="surface flex items-center gap-2 px-3 py-2 text-slate-300">
+                <Check size={14} className="text-mint" />
+                {item}
+              </div>
+            ))}
+          </div>
+        </div>
       </section>
 
       {/* Revenue chart + identity/split */}
@@ -279,10 +304,11 @@ export default function DeveloperDashboardPage() {
                       <AgentAvatar seed={row.service.id} label={row.service.name} size={34} />
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <p className="truncate font-semibold text-white">{row.service.name}</p>
-                          <span className={`h-1.5 w-1.5 rounded-full ${row.service.active ? "bg-mint" : "bg-slate-600"}`} />
-                          {row.service.featured ? <span className="rounded-full border border-amber/25 bg-amber/10 px-1.5 py-0.5 text-[10px] font-bold text-amber">Featured</span> : null}
-                          {!row.service.chainServiceId ? <span className="rounded-full border border-white/[0.12] bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">Off-chain</span> : null}
+	                          <p className="truncate font-semibold text-white">{row.service.name}</p>
+	                          <span className={`h-1.5 w-1.5 rounded-full ${row.service.active ? "bg-mint" : "bg-slate-600"}`} />
+	                          {row.service.featured ? <span className="rounded-full border border-amber/25 bg-amber/10 px-1.5 py-0.5 text-[10px] font-bold text-amber">Featured</span> : null}
+	                          {row.service.listingTier === "verified" ? <span className="rounded-full border border-mint/25 bg-mint/10 px-1.5 py-0.5 text-[10px] font-bold text-mint">Verified</span> : null}
+	                          {!row.service.chainServiceId ? <span className="rounded-full border border-white/[0.12] bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">Off-chain</span> : null}
                         </div>
                         <p className="text-xs text-slate-500">{row.executions} exec · {row.lastAt > 0 ? `last ${timeAgo(new Date(row.lastAt).toISOString())}` : "no earnings yet"}</p>
                       </div>

@@ -7,6 +7,7 @@ import {depositSaveEarn, readSaveEarnPosition, readUsdcBalance, withdrawSaveEarn
 import {shortAddress, arcTestnet, switchToArc} from "@/lib/arc";
 import {StatMetric} from "@/components/StatMetric";
 import {apiGet} from "@/lib/api";
+import {userFacingPaymentError} from "@/lib/user-errors";
 
 const PERCENTS = [25, 50, 75] as const;
 
@@ -152,7 +153,7 @@ export function SaveEarnPanel() {
       }
       setAmount("0");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Transaction failed", {id});
+      toast.error(userFacingPaymentError(error, "Save/Earn transaction failed. Check your balance and selected route."), {id});
     } finally {
       setPending(false);
     }
@@ -163,7 +164,7 @@ export function SaveEarnPanel() {
     try {
       await switchToArc();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not switch to Arc Testnet.");
+      toast.error(userFacingPaymentError(error, "Could not switch to Arc Testnet. Select the network in your wallet."));
     } finally {
       setSwitchingChain(false);
     }
@@ -258,11 +259,14 @@ export function SaveEarnPanel() {
               </div>
 
               {!loading ? (
-                <p className="mt-3 text-xs text-slate-500">
-                  Shares <span className="font-semibold text-slate-300">{num(positionData?.shares).toFixed(2)}</span>
-                  <span className="mx-2 text-slate-700">·</span>
-                  Withdrawal fee <span className="font-semibold text-slate-300">${num(positionData?.withdrawalFee).toFixed(2)}</span>
-                </p>
+                <div className="mt-3 space-y-1 text-xs text-slate-500">
+                  <p>
+                    Shares <span className="font-semibold text-slate-300">{num(positionData?.shares).toFixed(2)}</span>
+                    <span className="mx-2 text-slate-700">·</span>
+                    Estimated profit fee on withdrawal <span className="font-semibold text-slate-300">${num(positionData?.withdrawalFee).toFixed(2)}</span>
+                  </p>
+                  <p>No fee is charged on principal. Nexora only routes the configured fee to treasury when a withdrawal has realized profit.</p>
+                </div>
               ) : null}
 
               {position.isError ? (

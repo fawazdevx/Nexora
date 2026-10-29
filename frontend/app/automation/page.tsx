@@ -11,6 +11,7 @@ import {apiPost} from "@/lib/api";
 import {shortAddress} from "@/lib/arc";
 import {timeAgo} from "@/lib/time";
 import {useAppSnapshot} from "@/hooks/useAppSnapshot";
+import {userFacingPaymentError} from "@/lib/user-errors";
 
 type Snapshot = NonNullable<ReturnType<typeof useAppSnapshot>["data"]>;
 type Recipe = Snapshot["automationRecipes"][number];
@@ -129,7 +130,7 @@ export default function AutomationPage() {
       await snapshot.refetch();
       toast.success("Automation recipe created.", {id: toastId});
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not create recipe", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Could not create the automation. Check the settings and try again."), {id: toastId});
     } finally {
       setCreating(false);
     }
@@ -148,7 +149,7 @@ export default function AutomationPage() {
       const matched = result.runs.filter((run) => run.status === "matched").length;
       toast.success(matched > 0 ? `${matched} automation action${matched === 1 ? "" : "s"} fired.` : "No recipes matched right now.", {id: toastId});
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Automation run failed", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Automation could not run. Try again shortly."), {id: toastId});
     } finally {
       setEvaluating(false);
     }
@@ -165,7 +166,7 @@ export default function AutomationPage() {
       await snapshot.refetch();
       toast.success(recipe.active ? "Recipe paused." : "Recipe activated.", {id: toastId});
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not update recipe", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Could not update the automation. Try again shortly."), {id: toastId});
     }
   }
 

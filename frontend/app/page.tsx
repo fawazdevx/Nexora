@@ -1,4 +1,5 @@
 import {useState} from "react";
+import {userFacingPaymentError} from "@/lib/user-errors";
 import {
   Activity,
   AlertTriangle,
@@ -76,7 +77,7 @@ export default function HomePage() {
       await snapshot.refetch();
       toast.success(`Agent wallet ${shortAddress(result.id)} created · ${result.circleWalletStatus}`, {id: toastId});
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Agent wallet creation failed", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Agent wallet creation failed. Try again shortly."), {id: toastId});
     } finally {
       setCreating(false);
     }

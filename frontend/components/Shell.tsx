@@ -23,6 +23,7 @@ export function Shell({children}: {children: React.ReactNode}) {
   const {address} = useAccount();
   const snapshot = useAppSnapshot();
   const publicPage = pathname === "/" || pathname === "/maintenance";
+  const tradingTerminal = pathname === "/perps";
   const activeNav = findNav(pathname);
 
   useEffect(() => {
@@ -111,10 +112,10 @@ export function Shell({children}: {children: React.ReactNode}) {
       </header>
 
       <main className="relative px-4 py-8 md:px-6">
-        <div className="mx-auto grid max-w-[1440px] gap-6 xl:grid-cols-[1fr_320px]">
+        <div className={`mx-auto grid gap-6 ${tradingTerminal ? "max-w-[1680px] grid-cols-1" : "max-w-[1440px] xl:grid-cols-[1fr_320px]"}`}>
           <section className="min-w-0 animate-fade-in">{children}</section>
 
-          <aside className="hidden space-y-5 xl:block">
+          {!tradingTerminal && <aside className="hidden space-y-5 xl:block">
             <div className="panel group relative overflow-hidden">
               <div className="absolute -right-12 -top-12 h-32 w-32 rounded-full bg-plasma/[0.08] blur-3xl transition-all duration-500 group-hover:bg-plasma/[0.15]" />
               <div className="relative flex items-center gap-2 text-sm font-bold uppercase tracking-[0.16em] text-orchid glow-text">
@@ -174,7 +175,7 @@ export function Shell({children}: {children: React.ReactNode}) {
                 <p>Keep Save/Earn deposits separate from agent payment policies.</p>
               </div>
             </div>
-          </aside>
+          </aside>}
         </div>
       </main>
       <Footer />

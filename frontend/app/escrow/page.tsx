@@ -11,6 +11,7 @@ import {apiDelete, apiPost} from "@/lib/api";
 import {arcTestnet, shortAddress} from "@/lib/arc";
 import {useAppSnapshot} from "@/hooks/useAppSnapshot";
 import {createOnchainEscrow, fundOnchainEscrow, readOnchainEscrow, releaseOnchainEscrow, submitOnchainEscrow, verifyOnchainEscrow} from "@/lib/contracts";
+import {userFacingPaymentError} from "@/lib/user-errors";
 
 type Escrow = NonNullable<ReturnType<typeof useAppSnapshot>["data"]>["escrows"][number];
 type EscrowAction = "fund" | "submit" | "verify" | "release";
@@ -49,6 +50,15 @@ function txToast(title: string, hash: string) {
   );
 }
 
+function safeMoney(value: string) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+function roundUsdc(value: number) {
+  return Math.round(value * 1_000_000) / 1_000_000;
+}
+
 export default function EscrowPage() {
   const {address, isConnected} = useAccount();
   const snapshot = useAppSnapshot();
@@ -64,6 +74,11 @@ export default function EscrowPage() {
 
   const inEscrow = escrows.filter((e) => ["funded", "submitted", "verified"].includes(e.status)).reduce((t, e) => t + Number(e.amountUsdc || 0), 0);
   const released = escrows.filter((e) => e.status === "released").reduce((t, e) => t + Number(e.amountUsdc || 0), 0);
+  const amountNumber = safeMoney(amount);
+  const bondNumber = safeMoney(bond);
+  const platformFeeBps = 100;
+  const platformFee = roundUsdc(amountNumber * platformFeeBps / 10_000);
+  const counterpartyNet = roundUsdc(Math.max(0, amountNumber - platformFee));
 
   function applyTemplate(index: number) {
     const template = escrowTemplates[index];
@@ -83,7 +98,7 @@ export default function EscrowPage() {
     const toastId = toast.loading("Creating escrow…");
     try {
       const chain = escrowConfigured
-        ? await createOnchainEscrow({counterparty, amountUsdc: amount, performanceBondUsdc: bond, platformFeeBps: 100, title, description})
+        ? await createOnchainEscrow({counterparty, amountUsdc: amount, performanceBondUsdc: bond, platformFeeBps, title, description})
         : null;
       await apiPost("/api/escrows", {
         creatorAddress: address,
@@ -92,14 +107,14 @@ export default function EscrowPage() {
         description,
         amountUsdc: Number(amount),
         performanceBondUsdc: Number(bond),
-        platformFeeBps: 100,
+        platformFeeBps,
         chainEscrowId: chain?.chainEscrowId ?? null,
         txHash: chain?.txHash ?? null
       });
       await snapshot.refetch();
       toast.success(chain?.txHash ? txToast("Escrow created", chain.txHash) : "Escrow created.", {id: toastId});
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Escrow creation failed", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Escrow creation failed. Check the form and wallet, then try again."), {id: toastId});
     } finally {
       setCreating(false);
     }
@@ -142,7 +157,7 @@ export default function EscrowPage() {
       await snapshot.refetch();
       toast.success(txHash ? txToast(`Escrow ${action} submitted`, txHash) : `Escrow ${action} recorded.`, {id: toastId});
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Escrow update failed", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Escrow update failed. Try again shortly."), {id: toastId});
     } finally {
       setBusyAction("");
     }
@@ -160,7 +175,7 @@ export default function EscrowPage() {
       await snapshot.refetch();
       toast.success("Escrow reminder settings updated.", {id: toastId});
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Reminder update failed", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Reminder update failed. Try again shortly."), {id: toastId});
     } finally {
       setBusyAction("");
     }
@@ -178,7 +193,7 @@ export default function EscrowPage() {
       await snapshot.refetch();
       toast.success(result.runs.length > 0 ? `${result.runs.length} reminder${result.runs.length === 1 ? "" : "s"} sent.` : "No escrow reminders are due.", {id: toastId});
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Reminder check failed", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Reminder check failed. Try again shortly."), {id: toastId});
     } finally {
       setBusyAction("");
     }
@@ -197,7 +212,7 @@ export default function EscrowPage() {
       await snapshot.refetch();
       toast.success(`Removed ${escrow?.title ?? "escrow"} from your workspace.`, {id: toastId});
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Escrow removal failed", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Escrow could not be removed. Try again shortly."), {id: toastId});
     } finally {
       setBusyAction("");
     }
@@ -276,6 +291,16 @@ export default function EscrowPage() {
           </label>
         </div>
 
+        <div className="mt-4 grid gap-2 rounded-xl border border-white/[0.08] bg-slate-950/40 p-4 text-sm sm:grid-cols-4">
+          <DisclosureMetric label="Gross escrow" value={`$${amountNumber.toFixed(2)}`} />
+          <DisclosureMetric label="Platform fee" value={`$${platformFee.toFixed(2)}`} />
+          <DisclosureMetric label="Worker net" value={`$${counterpartyNet.toFixed(2)}`} />
+          <DisclosureMetric label="Performance bond" value={`$${bondNumber.toFixed(2)}`} />
+          <p className="text-xs leading-5 text-slate-500 sm:col-span-4">
+            The escrow fee is deducted only when payment is released. Funding volume and released fee revenue are tracked separately.
+          </p>
+        </div>
+
         <button className="action-button mt-5" onClick={createEscrow} disabled={!isConnected || creating}>
           {creating ? <Loader2 size={16} className="animate-spin" /> : null}
           {creating ? "Creating…" : "Create escrow"}
@@ -316,6 +341,14 @@ function MoneyInput({value, onChange}: {value: string; onChange: (value: string)
       <span className="text-slate-500">$</span>
       <input className="min-w-0 flex-1 bg-transparent py-3 text-white outline-none" inputMode="decimal" value={value} onChange={(event) => onChange(event.target.value)} />
     </div>
+  );
+}
+
+function DisclosureMetric({label, value}: {label: string; value: string}) {
+  return (
+    <span className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-slate-400">
+      {label} <b className="block text-white">{value}</b>
+    </span>
   );
 }
 

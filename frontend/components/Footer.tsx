@@ -46,7 +46,7 @@ function XGlyph({size = 16}: {size?: number}) {
 const socialLinks = [
   {label: "X", href: import.meta.env.VITE_NEXORA_X_URL || "https://x.com/nexorafi", icon: XGlyph},
   {label: "GitHub", href: import.meta.env.VITE_NEXORA_GITHUB_URL || "https://github.com", icon: Github},
-  {label: "Contact", href: import.meta.env.VITE_NEXORA_CONTACT_URL || "mailto:hello@nexora.finance", icon: Mail}
+  {label: "Contact", href: import.meta.env.VITE_NEXORA_CONTACT_URL || "mailto:nexora.protocol@gmail.com", icon: Mail}
 ];
 
 function navigate(event: React.MouseEvent<HTMLAnchorElement>, href: string) {

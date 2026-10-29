@@ -6,6 +6,7 @@ import {useAccount} from "wagmi";
 import toast from "react-hot-toast";
 import {PageHeader} from "@/components/PageHeader";
 import {arcTestnet, shortAddress, switchToArc} from "@/lib/arc";
+import {userFacingPaymentError} from "@/lib/user-errors";
 import {
   executeSynthraSwap,
   executeXyloNetSwap,
@@ -57,6 +58,10 @@ function txToast(title: string, hash: string) {
   );
 }
 
+function routeSupportsNexoraFee(quote: AggregatorQuote) {
+  return (quote as AggregatorQuote & {supportsNexoraFee?: boolean}).supportsNexoraFee === true;
+}
+
 export default function SwapPage() {
   const {address, chain, isConnected} = useAccount();
   const [amount, setAmount] = useState("1");
@@ -91,8 +96,10 @@ export default function SwapPage() {
     return Number(quote.amountOut) / input;
   }, [quote]);
   const balanceNumber = Number(balance?.formatted ?? "0");
-  const feeEnabled = Number.isFinite(swapFeeBps) && swapFeeBps > 0 && Boolean(swapFeeRecipient);
-  const feeAmount = feeEnabled && Number.isFinite(amountNumber) ? amountNumber * swapFeeBps / 10_000 : 0;
+  const feeConfigured = Number.isFinite(swapFeeBps) && swapFeeBps > 0 && Boolean(swapFeeRecipient);
+  const feeCollectible = feeConfigured && Boolean(quote && routeSupportsNexoraFee(quote));
+  const feeUnavailable = feeConfigured && Boolean(quote) && !feeCollectible;
+  const feeAmount = feeCollectible && Number.isFinite(amountNumber) ? amountNumber * swapFeeBps / 10_000 : 0;
   const visibleRoutes = routes.filter((route) => route.venue);
 
   function resetQuote() {
@@ -230,7 +237,7 @@ export default function SwapPage() {
       toast.success(txToast(`Swap submitted through ${quote.venue}`, result.swapHash), {id: toastId});
     } catch (error) {
       setSwapStep("idle");
-      toast.error(error instanceof Error ? error.message : "Swap failed", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Swap failed. Check your token balance and route, then try again."), {id: toastId});
     } finally {
       setExecuting(false);
     }
@@ -360,10 +367,15 @@ export default function SwapPage() {
                 <span className="font-semibold text-slate-300">Slippage protection</span>
                 <span className="font-bold text-white">{Number(slippageBps) / 100}% max</span>
               </div>
-              {feeEnabled ? (
+              {feeCollectible ? (
                 <div className="mt-3 flex items-center justify-between gap-3">
                   <span className="font-semibold text-slate-300">Nexora swap fee</span>
                   <span className="font-bold text-white">{feeAmount.toFixed(6)} {tokenIn}</span>
+                </div>
+              ) : null}
+              {feeUnavailable ? (
+                <div className="mt-3 rounded-lg border border-white/[0.08] bg-slate-950/40 p-3 text-xs leading-5 text-slate-400">
+                  Nexora swap fee is configured, but this route does not expose a verified fee-recipient path. No Nexora fee is displayed or recorded for this swap.
                 </div>
               ) : null}
             </div>

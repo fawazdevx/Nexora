@@ -5,6 +5,7 @@ import {useAccount} from "wagmi";
 import {apiGet, apiPost, type AppSnapshot} from "@/lib/api";
 import {payTreasuryUsdc} from "@/lib/contracts";
 import {shortAddress} from "@/lib/arc";
+import {userFacingPaymentError} from "@/lib/user-errors";
 
 type Plan = {
   id: string;
@@ -109,7 +110,7 @@ export function PlanSubscriptionCard({
       await onActivated?.();
       toast.success(`${selected.name} is active`, {id: toastId});
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Plan activation failed", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Plan activation failed. Check your USDC balance and try again."), {id: toastId});
     } finally {
       setActivating(false);
     }

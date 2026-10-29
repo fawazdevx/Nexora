@@ -9,6 +9,7 @@ import {apiPost} from "@/lib/api";
 import {shortAddress} from "@/lib/arc";
 import {timeAgo} from "@/lib/time";
 import {useAppSnapshot} from "@/hooks/useAppSnapshot";
+import {userFacingPaymentError} from "@/lib/user-errors";
 
 type Snapshot = NonNullable<ReturnType<typeof useAppSnapshot>["data"]>;
 type ApprovalRequest = Snapshot["approvalRequests"][number];
@@ -115,7 +116,7 @@ export function PolicySimulationPanel({
       setResult(data);
       toast.success(data.allowed ? "Policy test passed" : "Policy test blocked");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Policy test failed");
+      toast.error(userFacingPaymentError(error, "Policy simulation failed. Try again shortly."));
     } finally {
       setSimulating(false);
     }
@@ -144,7 +145,7 @@ export function PolicySimulationPanel({
       await snapshot.refetch();
       toast.success("Approval request added to queue", {id: toastId});
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Approval request failed", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Approval request failed. Check the agent policy and try again."), {id: toastId});
     } finally {
       setRequesting(false);
     }
@@ -164,7 +165,7 @@ export function PolicySimulationPanel({
       await snapshot.refetch();
       toast.success(decision === "approve" ? "Request approved" : "Request rejected", {id: toastId});
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Approval update failed", {id: toastId});
+      toast.error(userFacingPaymentError(error, "Approval could not be updated. Try again shortly."), {id: toastId});
     } finally {
       setDecidingId("");
     }

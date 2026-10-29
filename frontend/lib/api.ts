@@ -151,6 +151,10 @@ export type AppSnapshot = {
     };
     active: boolean;
     featured: boolean;
+    listingTier?: "basic" | "verified" | "featured";
+    verifiedUntil?: string | null;
+    featuredUntil?: string | null;
+    listingPaymentTxHash?: string | null;
     txHash?: string | null;
     trust?: {
       score: number;
@@ -201,7 +205,7 @@ export type AppSnapshot = {
     } | null;
     txHash?: string | null;
     external?: {
-      provider: "circle_agent_marketplace" | "meridian";
+      provider: "circle_agent_marketplace" | "meridian" | "nexora_sdk";
       serviceUrl: string;
       chain: string;
       chainId?: number | null;
