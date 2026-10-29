@@ -111,6 +111,11 @@ export type PaymentRequirements = {
     creditedRecipient?: string;
     serviceId?: string;
     x402Version?: X402Version;
+    settlement?: "nexora-x402-settlement";
+    seller?: string;
+    maxFeeBps?: number;
+    salt?: `0x${string}`;
+    nonce?: `0x${string}`;
   };
 };
 
@@ -300,8 +305,13 @@ export type SupportedResponse = {
 
 export type NexoraX402Config = {
   facilitatorUrl: string;
+  settlementMode?: "facilitator" | "nexora-contract";
   payTo: string;
   asset: string;
+  sellerAddress?: string;
+  maxFeeBps?: number;
+  settlementSalt?: `0x${string}` | (() => `0x${string}`);
+  settlementNonce?: `0x${string}` | ((input: {sellerAddress: string; maxFeeBps: number; salt: `0x${string}`}) => `0x${string}`);
   price?: string;
   amountAtomic?: string;
   network?: X402Network;

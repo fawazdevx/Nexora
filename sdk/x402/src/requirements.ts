@@ -35,6 +35,9 @@ export function createPaymentRequirements(config: NexoraX402Config): PaymentRequ
   if (botchain && x402Version !== 1) {
     throw new Error("BOT Chain Meridian routes currently require x402Version 1");
   }
+  const settlementExtra = config.settlementMode === "nexora-contract"
+    ? contractSettlementExtra(config)
+    : {};
 
   return {
     scheme: "exact",
@@ -51,9 +54,44 @@ export function createPaymentRequirements(config: NexoraX402Config): PaymentRequ
       name: botchain ? "USDT" : "USDC",
       version: botchain ? "1" : "2",
       x402Version,
-      ...config.extra
+      ...config.extra,
+      ...settlementExtra
     }
   };
+}
+
+function contractSettlementExtra(config: NexoraX402Config): NonNullable<PaymentRequirements["extra"]> {
+  const sellerAddress = config.sellerAddress ?? config.extra?.seller;
+  if (!sellerAddress) throw new Error("sellerAddress is required when settlementMode is nexora-contract");
+  assertAddress(sellerAddress, "sellerAddress");
+  const maxFeeBps = config.maxFeeBps ?? config.extra?.maxFeeBps ?? 200;
+  if (!Number.isInteger(maxFeeBps) || maxFeeBps < 0 || maxFeeBps > 1000) {
+    throw new Error("maxFeeBps must be an integer between 0 and 1000");
+  }
+  const salt = resolveSettlementValue(config.settlementSalt) ?? config.extra?.salt;
+  if (!salt) {
+    throw new Error("settlementSalt is required when settlementMode is nexora-contract");
+  }
+  assertBytes32(salt, "settlementSalt");
+  const nonce = resolveSettlementValue(config.settlementNonce, {sellerAddress, maxFeeBps, salt}) ?? config.extra?.nonce;
+  if (!nonce) {
+    throw new Error("settlementNonce is required when settlementMode is nexora-contract. Use the Nexora requirements endpoint or bindSettlementNonce with a fresh salt.");
+  }
+  assertBytes32(nonce, "settlementNonce");
+  return {
+    settlement: "nexora-x402-settlement",
+    seller: sellerAddress,
+    maxFeeBps,
+    salt,
+    nonce
+  };
+}
+
+function resolveSettlementValue<T extends unknown[]>(
+  value: `0x${string}` | ((...args: T) => `0x${string}`) | undefined,
+  ...args: T
+) {
+  return typeof value === "function" ? value(...args) : value;
 }
 
 /**
@@ -141,4 +179,8 @@ function assertAddress(value: string, label: string) {
 function assertHttpUrl(value: string, label: string) {
   const parsed = new URL(value);
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error(`${label} must be an http(s) URL`);
+}
+
+function assertBytes32(value: string, label: string) {
+  if (!/^0x[a-fA-F0-9]{64}$/.test(value)) throw new Error(`${label} must be a bytes32 hex string`);
 }

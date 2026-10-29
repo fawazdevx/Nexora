@@ -90,6 +90,104 @@ export const POST = withNexoraX402(
 );
 ```
 
+## Nexora contract settlement for SaaS, games, and paid APIs
+
+Use `settlementMode: "nexora-contract"` when the buyer should pay the Nexora settlement contract and the contract should split USDC on settlement:
+
+```text
+buyer pays gross USDC → Nexora settlement contract → Nexora treasury fee + seller net
+```
+
+This is the default revenue path for developers who want Stripe-style fee routing, receipts, replay protection, and analytics without deploying their own settlement contract. `payTo` must be the Nexora settlement contract. The seller wallet goes in `sellerAddress` and is also bound into the EIP-3009 nonce with `maxFeeBps` and `settlementSalt`.
+
+```ts
+import {createPaymentRequirements} from "@nexorafi/x402";
+import {keccak256, encodeAbiParameters} from "viem";
+
+const sellerAddress = "0xYourSaaSTreasury";
+const maxFeeBps = 200; // 2%
+const settlementSalt = "0x...32-byte-random-salt";
+const settlementNonce = keccak256(
+  encodeAbiParameters(
+    [{type: "address"}, {type: "uint16"}, {type: "bytes32"}],
+    [sellerAddress, maxFeeBps, settlementSalt]
+  )
+);
+
+const requirements = createPaymentRequirements({
+  facilitatorUrl: "https://nexorafi.app",
+  settlementMode: "nexora-contract",
+  payTo: "0xNexoraSettlementContract",
+  sellerAddress,
+  asset: "0x3600000000000000000000000000000000000000",
+  price: "0.25",
+  network: "arc-testnet",
+  resource: "https://api.example.com/pro/report",
+  description: "SaaS usage payment",
+  maxFeeBps,
+  settlementSalt,
+  settlementNonce
+});
+```
+
+For production, the simplest seller flow is to call Nexora’s requirements endpoint so the backend reads the current onchain fee before issuing the payment challenge:
+
+```text
+POST /api/x402/settlement/requirements
+POST /api/x402/settlement/verify
+```
+
+### Express SaaS endpoint
+
+```ts
+import {randomBytes} from "node:crypto";
+
+app.post("/v1/pro-report", async (req, res) => {
+  const salt = `0x${randomBytes(32).toString("hex")}`;
+  const requirements = await fetch(`${process.env.NEXORA_URL}/api/x402/settlement/requirements`, {
+    method: "POST",
+    headers: {"content-type": "application/json"},
+    body: JSON.stringify({
+      network: "arc-testnet",
+      amountBaseUnits: "250000",
+      resource: "https://api.example.com/v1/pro-report",
+      seller: process.env.SELLER_TREASURY,
+      salt,
+      description: "Pro report"
+    })
+  }).then((response) => response.json());
+
+  res.status(402).set("PAYMENT-REQUIRED", Buffer.from(JSON.stringify({
+    x402Version: 2,
+    error: "PAYMENT-SIGNATURE header is required",
+    accepts: [requirements]
+  })).end();
+});
+```
+
+### Next.js game purchase endpoint
+
+```ts
+export async function POST() {
+  const requirements = await fetch(`${process.env.NEXORA_URL}/api/x402/settlement/requirements`, {
+    method: "POST",
+    headers: {"content-type": "application/json"},
+    body: JSON.stringify({
+      network: "arc-testnet",
+      amountBaseUnits: "990000",
+      resource: "game://season-pass",
+      seller: process.env.GAME_TREASURY,
+      salt: process.env.FRESH_BYTES32_SALT,
+      description: "Season pass unlock"
+    })
+  }).then((response) => response.json());
+
+  return Response.json({error: "Payment required", accepts: [requirements]}, {status: 402});
+}
+```
+
+After the payer submits `settle()` on the Nexora settlement contract, call `/api/x402/settlement/verify` with the network, settlement transaction hash, bound nonce, and seller address. Nexora records the SDK settlement fee, seller net, and receipt only after the `SettlementCompleted` event is found onchain.
+
 ## Headers
 
 | Version | Client payment | Server challenge | Settlement response |
