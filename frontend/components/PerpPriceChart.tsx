@@ -104,14 +104,14 @@ export function PerpPriceChart({market, livePrice, oraclePrice}: {
           <div className="grid h-9 w-9 place-items-center rounded-xl border border-violet-300/15 bg-violet-300/[0.08] text-violet-200"><Activity size={17} /></div>
           <div>
             <p className="text-sm font-semibold text-white">{market.base} · USD</p>
-            <p className="text-[11px] text-slate-500">Reference market candles</p>
+            <p className="text-[13px] text-slate-500">Reference market candles</p>
           </div>
           {livePrice > 0 && <span className="hidden border-l border-white/10 pl-3 text-sm font-semibold tabular-nums text-slate-200 sm:inline">${formatPrice(livePrice)}</span>}
         </div>
         <div className="flex items-center gap-1 rounded-xl border border-white/[0.07] bg-black/20 p-1" aria-label="Chart timeframe">
           {INTERVALS.map((item) => (
             <button key={item} type="button" onClick={() => setInterval(item)} aria-pressed={interval === item}
-              className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold transition ${interval === item ? "bg-white/10 text-white" : "text-slate-500 hover:text-slate-200"}`}>
+              className={`rounded-lg px-2 py-1.5 text-[13px] font-semibold transition ${interval === item ? "bg-white/10 text-white" : "text-slate-500 hover:text-slate-200"}`}>
               {item}
             </button>
           ))}
@@ -125,9 +125,9 @@ export function PerpPriceChart({market, livePrice, oraclePrice}: {
               const fraction = row / 4;
               const y = chart.plot.top + fraction * chart.innerHeight;
               const price = chart.max - fraction * (chart.max - chart.min);
-              return <g key={row}><line x1={chart.plot.left} x2={chart.width - chart.plot.right + 4} y1={y} y2={y} stroke="rgba(255,255,255,0.065)" strokeDasharray="3 5" /><text x={chart.width - chart.plot.right + 10} y={y + 4} fill="#8590a5" fontSize="11" fontFamily="ui-monospace, monospace">${formatAxis(price)}</text></g>;
+              return <g key={row}><line x1={chart.plot.left} x2={chart.width - chart.plot.right + 4} y1={y} y2={y} stroke="rgba(255,255,255,0.065)" strokeDasharray="3 5" /><text x={chart.width - chart.plot.right + 10} y={y + 4} fill="#8590a5" fontSize="12" fontFamily="ui-monospace, monospace">${formatAxis(price)}</text></g>;
             })}
-            {oracleY !== null && <g><line x1={chart.plot.left} x2={chart.width - chart.plot.right + 4} y1={oracleY} y2={oracleY} stroke="#a78bfa" strokeWidth="1.25" strokeDasharray="5 4" /><text x={chart.width - chart.plot.right + 9} y={oracleY - 6} fill="#c4b5fd" fontSize="10" fontFamily="ui-monospace, monospace">ARC</text></g>}
+            {oracleY !== null && <g><line x1={chart.plot.left} x2={chart.width - chart.plot.right + 4} y1={oracleY} y2={oracleY} stroke="#a78bfa" strokeWidth="1.25" strokeDasharray="5 4" /><text x={chart.width - chart.plot.right + 9} y={oracleY - 6} fill="#c4b5fd" fontSize="12" fontFamily="ui-monospace, monospace">ARC</text></g>}
             {chart.candles.map((candle, index) => {
               const color = candle.rising ? "#34d399" : "#fb7185";
               const bodyHeight = Math.max(1.5, candle.bottom - candle.top);
@@ -142,13 +142,13 @@ export function PerpPriceChart({market, livePrice, oraclePrice}: {
             <div>
               {loading ? <div className="mx-auto mb-3 h-6 w-6 animate-spin rounded-full border-2 border-violet-300/20 border-t-violet-300" /> : <Activity className="mx-auto mb-3 text-slate-500" size={22} />}
               <p className="text-sm font-medium text-slate-300">{loading ? "Loading market candles…" : "Reference chart is unavailable"}</p>
-              <p className="mt-1 text-xs text-slate-500">{failed ? "The public market feed did not respond. Arc oracle trading data is shown separately." : "Waiting for market data."}</p>
-              {!loading && <button type="button" onClick={() => setReload((value) => value + 1)} className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-violet-200 hover:text-white"><RefreshCw size={13} /> Retry chart</button>}
+              <p className="mt-1 text-[13px] text-slate-500">{failed ? "The public market feed did not respond. Arc oracle trading data is shown separately." : "Waiting for market data."}</p>
+              {!loading && <button type="button" onClick={() => setReload((value) => value + 1)} className="mt-3 inline-flex items-center gap-2 text-[13px] font-semibold text-violet-200 hover:text-white"><RefreshCw size={13} /> Retry chart</button>}
             </div>
           </div>
         )}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-white/[0.06] px-4 py-2.5 text-[11px] text-slate-500 sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-white/[0.06] px-4 py-2.5 text-[13px] text-slate-500 sm:px-5">
         <span>Binance spot reference · {interval} · {candles.length ? `${candles.length} candles` : ""}</span>
         <span className="inline-flex items-center gap-2"><i className="h-2 w-2 rounded-full bg-violet-300" /> Dashed line: Arc Testnet execution oracle</span>
       </div>

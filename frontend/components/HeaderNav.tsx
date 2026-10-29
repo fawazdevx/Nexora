@@ -11,7 +11,7 @@ function go(event: React.MouseEvent<HTMLAnchorElement>, href: string, after?: ()
   after?.();
 }
 
-/** Desktop grouped dropdown nav with a sliding active indicator. */
+/** Desktop grouped navigation with a quiet Optimus-style active rule. */
 export function HeaderNav({pathname}: {pathname: string}) {
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const homeActive = pathname === "/home" || pathname === "/app" || pathname === "/";
@@ -21,16 +21,16 @@ export function HeaderNav({pathname}: {pathname: string}) {
       <a
         href={homeItem.href}
         onClick={(event) => go(event, homeItem.href)}
-        className="relative rounded-xl px-3 py-2 text-[14px] font-medium"
+        className="relative rounded-md px-3 py-2.5 text-[15px] font-medium"
       >
         {homeActive ? (
           <motion.span
-            layoutId="nav-pill"
-            className="absolute inset-0 rounded-xl border border-plasma/40 bg-gradient-to-br from-plasma/[0.16] to-plasma/[0.08] shadow-[0_0_20px_rgba(155,92,246,0.15)]"
-            transition={{type: "spring", stiffness: 400, damping: 32}}
+            layoutId="nav-rule"
+            className="absolute inset-x-3 bottom-1 h-px bg-plasma"
+            transition={{type: "spring", stiffness: 420, damping: 36}}
           />
         ) : null}
-        <span className={`relative transition-colors ${homeActive ? "text-white" : "text-slate-300 hover:text-white"}`}>Home</span>
+        <span className={`relative transition-colors ${homeActive ? "text-white" : "text-slate-400 hover:text-white"}`}>Home</span>
       </a>
 
       {navGroups.map((group) => {
@@ -46,16 +46,18 @@ export function HeaderNav({pathname}: {pathname: string}) {
             <button
               type="button"
               onClick={() => setOpenGroup(isOpen ? null : group.label)}
-              className="relative flex items-center gap-1 rounded-xl px-3 py-2 text-[14px] font-medium"
+              aria-expanded={isOpen}
+              aria-haspopup="menu"
+              className="relative flex items-center gap-1 rounded-md px-3 py-2.5 text-[15px] font-medium"
             >
               {groupActive ? (
                 <motion.span
-                  layoutId="nav-pill"
-                  className="absolute inset-0 rounded-xl border border-plasma/40 bg-gradient-to-br from-plasma/[0.16] to-plasma/[0.08] shadow-[0_0_20px_rgba(155,92,246,0.15)]"
-                  transition={{type: "spring", stiffness: 400, damping: 32}}
+                  layoutId="nav-rule"
+                  className="absolute inset-x-3 bottom-1 h-px bg-plasma"
+                  transition={{type: "spring", stiffness: 420, damping: 36}}
                 />
               ) : null}
-              <span className={`relative transition-colors ${groupActive || isOpen ? "text-white" : "text-slate-300"}`}>{group.label}</span>
+              <span className={`relative transition-colors ${groupActive || isOpen ? "text-white" : "text-slate-400"}`}>{group.label}</span>
               <ChevronDown size={14} className={`relative transition-transform duration-200 ${isOpen ? "rotate-180 text-white" : "text-slate-500"}`} />
             </button>
 
@@ -68,7 +70,8 @@ export function HeaderNav({pathname}: {pathname: string}) {
                   exit={{opacity: 0, y: 6}}
                   transition={{duration: 0.15, ease: [0.22, 1, 0.36, 1]}}
                 >
-                  <div className="w-64 overflow-hidden rounded-2xl border border-white/[0.12] bg-gradient-to-b from-[#0c101b] to-[#0a0d16] p-2 shadow-[0_24px_60px_rgba(0,0,0,0.5)] backdrop-blur-2xl">
+                  <div className="w-64 overflow-hidden rounded-lg border border-white/[0.1] bg-panel/95 p-2 shadow-[0_20px_56px_rgba(0,0,0,0.42)] backdrop-blur-2xl">
+                    <p className="px-3 pb-2 pt-1 font-mono text-[11px] uppercase tracking-[0.16em] text-slate-500">{group.label}</p>
                     {group.items.map((item) => {
                       const Icon = item.icon;
                       const active = isNavActive(pathname, item.href);
@@ -77,14 +80,14 @@ export function HeaderNav({pathname}: {pathname: string}) {
                           key={item.href}
                           href={item.href}
                           onClick={(event) => go(event, item.href, () => setOpenGroup(null))}
-                          className={`flex items-center gap-3 rounded-xl px-3 py-2.5 transition ${active ? "bg-plasma/15" : "hover:bg-white/[0.05]"}`}
+                          className={`flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors ${active ? "bg-plasma/[0.1]" : "hover:bg-white/[0.04]"}`}
                         >
-                          <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${active ? "border-plasma/30 bg-plasma/10 text-orchid" : "border-white/[0.08] bg-white/[0.04] text-slate-400"}`}>
+                          <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${active ? "border-plasma/25 bg-plasma/[0.08] text-orchid" : "border-white/[0.07] bg-white/[0.025] text-slate-500"}`}>
                             <Icon size={17} />
                           </div>
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-white">{item.label}</p>
-                            <p className="truncate text-xs text-slate-500">{item.description}</p>
+                            <p className="text-[15px] font-semibold text-white">{item.label}</p>
+                            <p className="truncate text-sm text-slate-500">{item.description}</p>
                           </div>
                         </a>
                       );
@@ -126,7 +129,7 @@ export function MobileNav({pathname}: {pathname: string}) {
                 transition={{duration: 0.2}}
               />
               <motion.aside
-                className="absolute right-0 top-0 flex h-full w-[min(360px,100vw)] flex-col overflow-y-auto border-l border-white/[0.12] bg-gradient-to-b from-[#0c101b] to-[#0a0d16] p-5 scrollbar-hide"
+                className="absolute right-0 top-0 flex h-full w-[min(360px,100vw)] flex-col overflow-y-auto border-l border-white/[0.1] bg-void p-5 scrollbar-hide"
                 initial={{x: "100%"}}
                 animate={{x: 0}}
                 exit={{x: "100%"}}
@@ -142,15 +145,15 @@ export function MobileNav({pathname}: {pathname: string}) {
                 <a
                   href={homeItem.href}
                   onClick={(event) => go(event, homeItem.href, () => setOpen(false))}
-                  className={`mt-6 flex items-center gap-3 rounded-xl px-3 py-2.5 ${homeActive ? "bg-plasma/15 text-white" : "text-slate-300 hover:bg-white/[0.05]"}`}
+                  className={`mt-6 flex items-center gap-3 rounded-xl px-3 py-2.5 ${homeActive ? "bg-plasma/[0.1] text-white" : "text-slate-400 hover:bg-white/[0.04] hover:text-white"}`}
                 >
                   <homeItem.icon size={18} className={homeActive ? "text-orchid" : "text-slate-400"} />
-                  <span className="text-sm font-semibold">Home</span>
+                  <span className="text-[15px] font-semibold">Home</span>
                 </a>
 
                 {navGroups.map((group) => (
                   <div key={group.label} className="mt-5">
-                    <p className="px-1 text-xs font-bold uppercase tracking-[0.16em] text-slate-500">{group.label}</p>
+                <p className="px-1 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-slate-500">{group.label}</p>
                     <div className="mt-2 grid gap-1">
                       {group.items.map((item) => {
                         const Icon = item.icon;
@@ -160,10 +163,10 @@ export function MobileNav({pathname}: {pathname: string}) {
                             key={item.href}
                             href={item.href}
                             onClick={(event) => go(event, item.href, () => setOpen(false))}
-                            className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ${active ? "bg-plasma/15 text-white" : "text-slate-300 hover:bg-white/[0.05]"}`}
+                            className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ${active ? "bg-plasma/[0.1] text-white" : "text-slate-400 hover:bg-white/[0.04] hover:text-white"}`}
                           >
                             <Icon size={18} className={active ? "text-orchid" : "text-slate-400"} />
-                            <span className="text-sm font-medium">{item.label}</span>
+                            <span className="text-[15px] font-medium">{item.label}</span>
                           </a>
                         );
                       })}

@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT
 pragma solidity 0.8.24;
 
 import {IPerpV2MarketRegistry} from "../src/perps/v2/IPerpV2.sol";

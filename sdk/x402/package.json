@@ -2,7 +2,6 @@
   "name": "@nexorafi/x402",
   "version": "0.4.0",
   "description": "Nexora x402 SDK and middleware for policy-aware USDC and BOT Chain Permit2 payments.",
-  "license": "MIT",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -14,8 +13,7 @@
   },
   "files": [
     "dist",
-    "README.md",
-    "LICENSE"
+    "README.md"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",

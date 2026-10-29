@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MIT
 pragma solidity 0.8.24;
 
 import {PerpV2Math} from "../src/perps/v2/PerpV2Math.sol";

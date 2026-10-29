@@ -681,13 +681,6 @@ Every application should bind one payment receipt to one business operation and 
 
 ---
 
-## License
-
-The `@nexorafi/x402` SDK is available under the [MIT License](sdk/x402/LICENSE).
-
-The repository does not currently declare a license for the remaining source code.
-
-<br/>
 
 <div align="center">
 
