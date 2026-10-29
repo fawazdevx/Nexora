@@ -1,4 +1,4 @@
-import {attachServiceTrust, readStore, updateStore, visibleServicesForStore, type ServiceManifest, type ServiceRecord} from "../store.js";
+import {attachServiceTrust, readStore, recordRevenue, updateStore, visibleServicesForStore, type ServiceManifest, type ServiceRecord} from "../store.js";
 import {buildDiscoveryDocument} from "../discovery/catalog.js";
 import {pushNotification} from "../store.js";
 import {config} from "../config.js";
@@ -81,6 +81,10 @@ type ServiceInput = {
   description?: string | null;
   webhookUrl?: string | null;
   platformFeeBps?: number | null;
+  listingTier?: ServiceRecord["listingTier"];
+  verifiedUntil?: string | null;
+  featuredUntil?: string | null;
+  listingPaymentTxHash?: string | null;
 };
 
 export async function listServices() {
@@ -452,6 +456,10 @@ export async function publishServiceRoutes(inputs: ServiceInput[]) {
         manifest,
         active: true,
         featured: Boolean(input.featured),
+        listingTier: input.listingTier ?? (input.featured ? "featured" : "basic"),
+        verifiedUntil: input.verifiedUntil ?? null,
+        featuredUntil: input.featuredUntil ?? null,
+        listingPaymentTxHash: input.listingPaymentTxHash ?? null,
         txHash: input.txHash ?? null,
         createdAt: new Date().toISOString(),
         archivedAt: null,
@@ -496,8 +504,85 @@ export async function featureService(input: {serviceId: string; operatorAddress:
     if (!service) throw new Error("service not found");
     if (service.publisherAddress.toLowerCase() !== input.operatorAddress.toLowerCase()) throw new Error("publisher wallet required");
     service.featured = true;
+    service.listingTier = "featured";
     return service;
   });
+}
+
+export async function upgradeServiceListing(input: {
+  serviceId: string;
+  operatorAddress: string;
+  tier: "verified" | "featured";
+  txHash?: string | null;
+  approvedByAdmin?: boolean;
+  feeUsdc?: number;
+}) {
+  const now = new Date();
+  const result = await updateStore((store) => {
+    const service = visibleServicesForStore(store.services).find((item) => item.id === input.serviceId || String(item.chainServiceId) === input.serviceId);
+    if (!service) throw new Error("service not found");
+    if (service.publisherAddress.toLowerCase() !== input.operatorAddress.toLowerCase()) throw new Error("publisher wallet required");
+
+    if (input.tier === "verified") {
+      const activeBadge = store.subscriptions
+        .filter((subscription) => subscription.operatorAddress.toLowerCase() === input.operatorAddress.toLowerCase())
+        .some((subscription) => subscription.plan === "verified_builder" && subscription.status === "active");
+      if (!activeBadge) {
+        const error = new Error("Verified listings require the Verified Builder one-time plan.");
+        (error as Error & {status?: number}).status = 402;
+        throw error;
+      }
+      service.listingTier = service.listingTier === "featured" ? "featured" : "verified";
+      service.verifiedUntil = null;
+      service.listingPaymentTxHash = input.txHash ?? service.listingPaymentTxHash ?? null;
+    }
+
+    if (input.tier === "featured") {
+      if (!input.approvedByAdmin) {
+        const error = new Error("Featured placement requires manual Nexora admin approval.");
+        (error as Error & {status?: number}).status = 403;
+        throw error;
+      }
+      const featuredUntil = new Date(now);
+      featuredUntil.setUTCDate(featuredUntil.getUTCDate() + 30);
+      service.featured = true;
+      service.listingTier = "featured";
+      service.featuredUntil = featuredUntil.toISOString();
+      service.listingPaymentTxHash = input.txHash ?? service.listingPaymentTxHash ?? null;
+    }
+
+    const notification = pushNotification(store, {
+      operatorAddress: service.publisherAddress,
+      title: input.tier === "featured" ? "Marketplace listing featured" : "Marketplace listing verified",
+      detail: input.tier === "featured"
+        ? `${service.name} is marked as featured placement for 30 days.`
+        : `${service.name} now carries a Nexora verified-builder signal.`,
+      kind: "system",
+      txHash: input.txHash ?? undefined
+    });
+
+    return {service, notification};
+  });
+  await dispatchNotification({notification: result.notification, event: "agentActions"});
+  if (input.tier === "featured" && input.txHash && input.feeUsdc && input.feeUsdc > 0) {
+    await recordRevenue({
+      id: `listing:${input.txHash.toLowerCase()}`,
+      source: "listing_fee",
+      kind: "revenue",
+      status: "settled",
+      payer: input.operatorAddress,
+      seller: config.contracts.treasury || null,
+      grossUsdc: input.feeUsdc,
+      feeUsdc: input.feeUsdc,
+      netUsdc: input.feeUsdc,
+      feeBps: 0,
+      chainId: config.arc.chainId,
+      txHash: input.txHash,
+      token: "USDC",
+      metadata: {serviceId: result.service.id, serviceName: result.service.name, tier: input.tier}
+    });
+  }
+  return result.service;
 }
 
 export async function platformPlans() {
@@ -624,28 +709,35 @@ async function executeServiceHandler(service: ServiceRecord, args: Record<string
 
 async function executeWebhookService(service: ServiceRecord, args: Record<string, unknown>, context: {authorizationId?: string | null; payer: string}) {
   const url = safeHttpUrl(service.manifest.webhookUrl, "webhookUrl");
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "user-agent": "NexoraMarketplaceWebhook/1.0"
-    },
-    body: JSON.stringify({
-      service: {
-        id: service.id,
-        chainServiceId: service.chainServiceId,
-        endpointHash: service.endpointHash,
-        kind: service.manifest.kind,
-        name: service.name
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "user-agent": "NexoraMarketplaceWebhook/1.0"
       },
-      payer: context.payer,
-      authorizationId: context.authorizationId ?? null,
-      args
-    }),
-    signal: AbortSignal.timeout(15_000)
-  });
+      body: JSON.stringify({
+        service: {
+          id: service.id,
+          chainServiceId: service.chainServiceId,
+          endpointHash: service.endpointHash,
+          kind: service.manifest.kind,
+          name: service.name
+        },
+        payer: context.payer,
+        authorizationId: context.authorizationId ?? null,
+        args
+      }),
+      signal: AbortSignal.timeout(15_000)
+    });
+  } catch (error) {
+    await recordWebhookUsage(service, context, false, error instanceof Error ? error.message : "webhook delivery failed");
+    throw error;
+  }
   const text = await response.text();
   const data = text ? parseWebhookJson(text) : {};
+  await recordWebhookUsage(service, context, response.ok, response.ok ? null : `HTTP ${response.status}`);
   if (!response.ok) {
     return {
       status: "error",
@@ -654,6 +746,34 @@ async function executeWebhookService(service: ServiceRecord, args: Record<string
     };
   }
   return data;
+}
+
+async function recordWebhookUsage(
+  service: ServiceRecord,
+  context: {authorizationId?: string | null; payer: string},
+  success: boolean,
+  reason: string | null
+) {
+  await recordRevenue({
+    source: "hosted_facilitator_usage",
+    kind: "usage",
+    status: success ? "recorded" : "failed",
+    payer: context.payer,
+    seller: service.publisherAddress,
+    grossUsdc: 0,
+    feeUsdc: 0,
+    netUsdc: 0,
+    feeBps: 0,
+    chainId: service.settlementChainId ?? config.arc.chainId,
+    token: "USDC",
+    metadata: {
+      action: "webhook_delivery",
+      serviceId: service.id,
+      serviceName: service.name,
+      authorizationId: context.authorizationId ?? null,
+      reason
+    }
+  });
 }
 
 export async function executeBuiltInService(kind: ServiceManifest["kind"], args: Record<string, unknown>) {

@@ -123,3 +123,29 @@ create table if not exists reputation_events (
   tx_hash text,
   created_at timestamptz not null default now()
 );
+
+-- Perps V2 relay data is public, signed order data only. Collateral, fills,
+-- positions, cancellation state, and final settlement remain onchain.
+create table if not exists perps_v2_orders (
+  order_hash text primary key,
+  market_id text not null,
+  trader text not null,
+  order_nonce numeric(20, 0) not null,
+  is_buy boolean not null,
+  quantity numeric(39, 0) not null,
+  limit_price numeric(39, 0) not null,
+  expiry numeric(20, 0) not null,
+  record jsonb not null,
+  status text not null default 'open',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists perps_v2_orders_book_idx
+  on perps_v2_orders (market_id, status, is_buy, limit_price, created_at);
+
+create index if not exists perps_v2_orders_trader_idx
+  on perps_v2_orders (trader, order_nonce, status);
+
+create unique index if not exists perps_v2_orders_nonce_idx
+  on perps_v2_orders (trader, order_nonce);

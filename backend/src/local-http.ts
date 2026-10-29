@@ -15,13 +15,17 @@ async function handler(req: IncomingMessage, res: ServerResponse) {
     headers: normalizedHeaders(req.headers),
     body
   });
+  const headers = {...corsHeaders(headerValue(req.headers.origin)), ...result.headers};
 
-  for (const [key, value] of Object.entries({...corsHeaders(headerValue(req.headers.origin)), ...result.headers})) {
+  for (const [key, value] of Object.entries(headers)) {
     res.setHeader(key, value);
   }
 
-  res.writeHead(result.status, result.body === undefined ? undefined : {"content-type": "application/json"});
-  res.end(result.body === undefined ? undefined : JSON.stringify(result.body));
+  if (result.body !== undefined && !hasHeader(headers, "content-type")) {
+    res.setHeader("content-type", typeof result.body === "string" ? "text/plain; charset=utf-8" : "application/json");
+  }
+  res.writeHead(result.status);
+  res.end(result.body === undefined ? undefined : typeof result.body === "string" ? result.body : JSON.stringify(result.body));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -93,4 +97,8 @@ function normalizedHeaders(headers: IncomingMessage["headers"]) {
 
 function headerValue(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
+}
+
+function hasHeader(headers: Record<string, string>, key: string) {
+  return Object.keys(headers).some((name) => name.toLowerCase() === key.toLowerCase());
 }
