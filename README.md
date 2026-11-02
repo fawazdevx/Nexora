@@ -41,7 +41,6 @@
 [![SDK](https://img.shields.io/badge/%40nexorafi%2Fx402-v0.4.0-A855F7?style=flat-square&labelColor=111827)](https://www.npmjs.com/package/@nexorafi/x402)
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=white&labelColor=111827)](./frontend)
 [![Foundry](https://img.shields.io/badge/Contracts-Foundry-F97316?style=flat-square&labelColor=111827)](./contracts)
-[![SDK License](https://img.shields.io/badge/SDK_License-MIT-22C55E?style=flat-square&labelColor=111827)](./sdk/x402/LICENSE)
 
 </div>
 
@@ -536,10 +535,10 @@ OperatorReputation         settlement and operator reputation
 
 ### Prerequisites
 
-- Node.js 20 or newer
+- Node.js 22 or newer
 - npm
 - Foundry
-- PostgreSQL for durable application state
+- Docker Compose for local PostgreSQL-backed tests (optional)
 - Circle developer credentials for managed-wallet functionality
 - Arc Testnet USDC for contract interactions
 
@@ -549,13 +548,20 @@ OperatorReputation         settlement and operator reputation
 git clone https://github.com/fawazdevx/Nexora.git
 cd Nexora
 
-cd backend && npm install
-cd ../frontend && npm install
-cd ../sdk/x402 && npm install
-cd ../../contracts && forge install
+npm ci --prefix backend
+npm ci --prefix frontend
+npm ci --prefix sdk/x402
+cd contracts && forge install
 ```
 
-Copy each package’s `.env.example` into an ignored local environment file or configure the same values in your deployment secret manager.
+Copy the backend and frontend examples to local environment files before running the app:
+
+```bash
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+```
+
+The examples contain safe placeholders. Fill in only the integrations you use. Copy the relevant `contracts/.env.example` values into a private deployment environment when running contract scripts.
 
 Never commit Circle credentials, entity secrets, database URLs, wallet keys, session secrets, or provider tokens.
 
@@ -577,6 +583,20 @@ VITE_NEXORA_API_URL=http://localhost:4000 npm run dev -- --port 5173
 
 Open `http://localhost:5173`.
 
+For the PostgreSQL concurrency tests, start the bundled local test database:
+
+```bash
+docker compose up -d postgres
+```
+
+Run the PostgreSQL-specific tests against that database:
+
+```bash
+TEST_DATABASE_URL=postgres://nexora:nexora-local-only@localhost:5432/nexora_test npm test --prefix backend
+```
+
+These tests clear their test tables before each case, so keep `TEST_DATABASE_URL` pointed at this dedicated database. It binds to localhost and uses development-only credentials; do not reuse them outside local testing.
+
 ---
 
 ## ✓ Verification
@@ -584,22 +604,17 @@ Open `http://localhost:5173`.
 Run the repository checks:
 
 ```bash
-cd backend
-npm run typecheck
-npm test
-
-cd ../frontend
-npm run typecheck
-npm run build
-
-cd ../sdk/x402
-npm run typecheck
-npm test
-npm pack --dry-run
-
-cd ../../contracts
-forge test -vvv
+npm run typecheck --prefix backend
+npm test --prefix backend
+npm run typecheck --prefix frontend
+npm run build --prefix frontend
+npm run typecheck --prefix sdk/x402
+npm test --prefix sdk/x402
+cd sdk/x402 && npm pack --dry-run
+cd ../../contracts && forge test -vvv
 ```
+
+GitHub Actions runs the backend tests and typecheck, frontend typecheck and production build, SDK tests and typecheck, and Foundry checks on pushes and pull requests.
 
 The tests cover:
 

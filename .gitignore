@@ -36,6 +36,9 @@ contracts/.env.arbitrum-sepolia
 contracts/.env.arbitrum-one
 contracts/.env.base-sepolia
 contracts/.env.example
+!frontend/.env.example
+!backend/.env.example
+!contracts/.env.example
 *.tsbuildinfo
 # WSL download-marker cruft
 *:Zone.Identifier
