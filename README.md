@@ -705,6 +705,6 @@ Every application should bind one payment receipt to one business operation and 
 
 **Arc-first · USDC-native · Policy-controlled**
 
-<sub>Controlled payments and verifiable financial operations for autonomous software.</sub>
+<sub>Controlled payments and verifiable financial operations for autonomous ai agents and software.</sub>
 
 </div>
