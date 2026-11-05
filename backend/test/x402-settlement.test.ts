@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {encodeAbiParameters, keccak256, type Hex} from "viem";
+import {encodeAbiParameters, type Hex} from "viem";
+import {keccak256} from "viem/utils";
 
 // Config reads env at load; set a settlement contract for base-sepolia BEFORE
 // importing so settlementConfigured() is true on that network.

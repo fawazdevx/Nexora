@@ -1,4 +1,5 @@
-import {keccak256, stringToHex, type Hex} from "viem";
+import {type Hex} from "viem";
+import {keccak256, stringToHex} from "viem/utils";
 
 export type PerpMarket = {
   id: Hex;

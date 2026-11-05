@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {completePolicySave, type PolicySaveStage} from "../../frontend/lib/policy-save.js";
-import {assertSuccessfulTransactionReceipt} from "../../frontend/lib/transaction-status.js";
+import * as transactionStatusModule from "../../frontend/lib/transaction-status.js";
 
 const transactionHash = `0x${"ab".repeat(32)}`;
+const assertSuccessfulTransactionReceipt =
+  transactionStatusModule.assertSuccessfulTransactionReceipt ??
+  transactionStatusModule.default?.assertSuccessfulTransactionReceipt;
 
 test("a pending Circle registration resumes the same policy save after confirmation", async () => {
   const calls: string[] = [];
