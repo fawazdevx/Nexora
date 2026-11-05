@@ -1,5 +1,6 @@
 import {pathToFileURL} from "node:url";
-import {createPublicClient, createWalletClient, http, keccak256, parseAbi, stringToHex, type Hex} from "viem";
+import {createPublicClient, createWalletClient, http, parseAbi, type Hex} from "viem";
+import {keccak256, stringToHex} from "viem/utils";
 import {privateKeyToAccount} from "viem/accounts";
 import {config} from "../../config.js";
 import {perpV2Markets} from "./markets.js";
