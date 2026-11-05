@@ -1,4 +1,4 @@
-import {keccak256, stringToHex} from "viem";
+import {keccak256, stringToHex} from "viem/utils";
 import {config} from "../config.js";
 import {
   buildMeridianPaymentRequirements,
