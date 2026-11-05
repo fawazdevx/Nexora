@@ -26,7 +26,7 @@
     "pg": "^8.21.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.0",
-    "viem": "^2.51.0"
+    "viem": "^2.57.13"
   },
   "devDependencies": {
     "@types/node": "^22.0.0"
