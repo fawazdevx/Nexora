@@ -1,4 +1,5 @@
-import {createPublicClient, http, isAddress, keccak256, encodeAbiParameters, parseAbi, parseEventLogs, type Address, type Hex} from "viem";
+import {createPublicClient, http, isAddress, encodeAbiParameters, parseAbi, parseEventLogs, type Address, type Hex} from "viem";
+import {keccak256} from "viem/utils";
 import {config} from "../config.js";
 
 // Nexora-owned x402 settlement contract (NexoraX402Settlement) integration.

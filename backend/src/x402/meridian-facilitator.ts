@@ -13,7 +13,8 @@
 // EIP-3009 path is untouched. Verified constants live in memory
 // (botchain-meridian-constants) and config.ts.
 
-import {createPublicClient, createWalletClient, http, isAddress, keccak256, parseAbi, stringToHex, type Address, type Hex} from "viem";
+import {createPublicClient, createWalletClient, http, isAddress, parseAbi, type Address, type Hex} from "viem";
+import {keccak256, stringToHex} from "viem/utils";
 import {privateKeyToAccount} from "viem/accounts";
 import {config} from "../config.js";
 import {encodeBotContractCall, isBotPaymasterSponsorable} from "../botchain/paymaster.js";

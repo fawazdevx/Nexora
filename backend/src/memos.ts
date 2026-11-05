@@ -1,4 +1,4 @@
-import {keccak256, stringToHex} from "viem";
+import {keccak256, stringToHex} from "viem/utils";
 import type {AgentWalletRecord, PaymentRecord, ServiceRecord} from "./store.js";
 
 export type NexoraMemoScope = "public" | "selective" | "private";

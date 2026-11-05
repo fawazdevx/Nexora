@@ -1,6 +1,7 @@
 import {Blockchain, initiateDeveloperControlledWalletsClient, type AccountType, type EvmBlockchain} from "@circle-fin/developer-controlled-wallets";
 import {createHash} from "node:crypto";
-import {createPublicClient, encodeFunctionData, formatUnits, http, isAddress, keccak256, parseAbi, parseEventLogs, parseUnits, stringToHex} from "viem";
+import {createPublicClient, encodeFunctionData, formatUnits, http, isAddress, parseAbi, parseEventLogs, parseUnits} from "viem";
+import {keccak256, stringToHex} from "viem/utils";
 import {agentChainContexts, chainContext, type NexoraChainContext, type NexoraCircleChainContext} from "../chains.js";
 import {config} from "../config.js";
 import {ARC_MEMO_CONTRACT, arcMemoAbi, normalizeMemo, publicMemoData, type NexoraStructuredMemo} from "../memos.js";
