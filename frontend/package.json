@@ -12,7 +12,7 @@
     "@arcnames/sdk": "^0.2.0",
     "@arcnames/sdk-react": "^0.2.0",
     "@rainbow-me/rainbowkit": "^2.2.11",
-    "@synthra-swap/sdk": "^0.1.4",
+    "@synthra-swap/sdk": "^0.1.6",
     "@synthra-swap/sdk-core": "^4.2.12",
     "@tanstack/react-query": "^5.100.10",
     "framer-motion": "^12.0.0",
