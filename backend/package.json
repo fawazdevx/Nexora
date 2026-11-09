@@ -20,10 +20,10 @@
     "@circle-fin/developer-controlled-wallets": "^10.8.1",
     "@circle-fin/x402-batching": "^4.0.0",
     "@coral-xyz/anchor": "^0.32.1",
-    "@types/pg": "^8.20.0",
+    "@types/pg": "^8.23.1",
     "@x402/evm": "^2.19.0",
     "@x402/fetch": "^2.29.0",
-    "pg": "^8.21.0",
+    "pg": "^8.23.1",
     "tsx": "^4.23.15",
     "typescript": "^5.7.0",
     "viem": "^2.57.13"
