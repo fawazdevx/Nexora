@@ -25,7 +25,7 @@
     "@x402/fetch": "^2.29.0",
     "pg": "^8.23.1",
     "tsx": "^4.23.15",
-    "typescript": "^5.7.0",
+    "typescript": "^7.0.2",
     "viem": "^2.57.13"
   },
   "devDependencies": {
