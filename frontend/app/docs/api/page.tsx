@@ -10,7 +10,6 @@ import {
   Copy,
   ExternalLink,
   Gamepad2,
-  Github,
   Layers3,
   Play,
   ShieldCheck

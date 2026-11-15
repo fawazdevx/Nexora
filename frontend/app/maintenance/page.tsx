@@ -1,6 +1,6 @@
 import {useEffect, useState} from "react";
 import {motion, useReducedMotion} from "framer-motion";
-import {Activity, Clock, ExternalLink, Github, RefreshCw, ShieldCheck, Wrench} from "lucide-react";
+import {Activity, Clock, ExternalLink, Code2, RefreshCw, ShieldCheck, Wrench} from "lucide-react";
 import {AgentMesh} from "@/components/AgentMesh";
 import {apiGet} from "@/lib/api";
 import {arcTestnet} from "@/lib/arc";
