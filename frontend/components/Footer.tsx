@@ -1,5 +1,5 @@
 import {useEffect, useState} from "react";
-import {ArrowRight, Github, Mail} from "lucide-react";
+import {ArrowRight, Code2, Mail} from "lucide-react";
 import {navigateTo} from "@/lib/router";
 import {apiGet} from "@/lib/api";
 
