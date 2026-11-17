@@ -10,6 +10,7 @@ import {
   Copy,
   ExternalLink,
   Gamepad2,
+  GitFork,
   Layers3,
   Play,
   ShieldCheck
@@ -335,7 +336,7 @@ export default function ApiDocsPage() {
               Install the package in your server application, choose a supported route, and configure the payment recipient, asset, price, and resource URL. The middleware returns a 402 challenge until the client submits a valid payment.
             </p>
           </div>
-          <a className="secondary-button" href={sdkRepo} target="_blank" rel="noreferrer"><Github size={15} /> Source</a>
+          <a className="secondary-button" href={sdkRepo} target="_blank" rel="noreferrer"><GitFork size={15} /> Source</a>
         </div>
 
         <div className="mt-5 flex flex-wrap items-center gap-3">

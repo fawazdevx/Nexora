@@ -1,6 +1,6 @@
 import {useEffect, useState} from "react";
 import {motion, useReducedMotion} from "framer-motion";
-import {Activity, Clock, ExternalLink, Code2, RefreshCw, ShieldCheck, Wrench} from "lucide-react";
+import {Activity, Clock, ExternalLink, Code2, GitFork, RefreshCw, ShieldCheck, Wrench} from "lucide-react";
 import {AgentMesh} from "@/components/AgentMesh";
 import {apiGet} from "@/lib/api";
 import {arcTestnet} from "@/lib/arc";
@@ -147,7 +147,7 @@ export default function MaintenancePage() {
               <XGlyph />
             </a>
             <a href={githubUrl} target="_blank" rel="noreferrer" aria-label="GitHub" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.12] bg-white/[0.04] text-slate-300 transition hover:border-plasma/40 hover:text-white">
-              <Github size={16} />
+              <GitFork size={16} />
             </a>
             <a href={`${arcTestnet.explorerUrl.replace(/\/$/, "")}`} target="_blank" rel="noreferrer" className="secondary-button min-h-10 px-4 text-sm">
               Arc Explorer <ExternalLink size={14} />
