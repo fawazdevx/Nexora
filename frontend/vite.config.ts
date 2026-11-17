@@ -63,10 +63,11 @@ export default defineConfig(({mode}: {mode: string}) => ({
     chunkSizeWarningLimit: 900,
     rollupOptions: {
       output: {
-        manualChunks: {
-          "motion-vendor": ["framer-motion"],
-          "query-vendor": ["@tanstack/react-query"],
-          "icons-vendor": ["lucide-react"]
+        manualChunks(id: string) {
+          if (id.includes("node_modules/framer-motion")) return "motion-vendor";
+          if (id.includes("node_modules/@tanstack/react-query")) return "query-vendor";
+          if (id.includes("node_modules/lucide-react")) return "icons-vendor";
+          return undefined;
         }
       }
     }
