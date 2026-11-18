@@ -1,9 +1,18 @@
 import {BatchEvmScheme, CompositeEvmScheme, registerBatchScheme} from "@circle-fin/x402-batching/client";
-import {initiateDeveloperControlledWalletsClient} from "@circle-fin/developer-controlled-wallets";
+import { createRequire } from "node:module";
 import {decodePaymentResponseHeader, wrapFetchWithPayment, x402Client} from "@x402/fetch";
 import {ExactEvmScheme} from "@x402/evm";
 import {isAddress, type Address, type Hex} from "viem";
 import {config} from "../config.js";
+
+
+const circleRequire = createRequire(import.meta.url);
+
+const {
+  initiateDeveloperControlledWalletsClient,
+} = circleRequire(
+  "@circle-fin/developer-controlled-wallets"
+) as typeof import("@circle-fin/developer-controlled-wallets");
 
 export type CircleDeveloperWalletX402Input = {
   walletId: string;
