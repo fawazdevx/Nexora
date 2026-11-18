@@ -9,7 +9,8 @@ import {normalizePolicyV2} from "../policies/engine.js";
 import {assertStoreReady, isVisibleAgent, pushNotification, readStore, updateStore} from "../store.js";
 import type {AgentChainWalletRecord, AgentPolicy, NotificationRecord} from "../store.js";
 import { initiateDeveloperControlledWalletsClient } from "@circle-fin/developer-controlled-wallets";
-import type { Blockchain } from "@circle-fin/developer-controlled-wallets";
+import type { AccountType, Blockchain, EvmBlockchain } from "@circle-fin/developer-controlled-wallets";
+
 
 
 type CreateAgentWalletInput = {
@@ -1102,16 +1103,29 @@ function circleClient() {
   });
 }
 
+// function circleBlockchain(context: NexoraCircleChainContext): EvmBlockchain {
+//   const values: Record<NexoraCircleChainContext["circleBlockchain"], EvmBlockchain> = {
+//     "ARC-TESTNET": Blockchain.ArcTestnet,
+//     "BASE-SEPOLIA": Blockchain.BaseSepolia,
+//     "ARB-SEPOLIA": Blockchain.ArbSepolia,
+//     BASE: Blockchain.Base,
+//     ARB: Blockchain.Arb
+//   };
+//   return values[context.circleBlockchain];
+// }
+
 function circleBlockchain(context: NexoraCircleChainContext): EvmBlockchain {
   const values: Record<NexoraCircleChainContext["circleBlockchain"], EvmBlockchain> = {
-    "ARC-TESTNET": Blockchain.ArcTestnet,
-    "BASE-SEPOLIA": Blockchain.BaseSepolia,
-    "ARB-SEPOLIA": Blockchain.ArbSepolia,
-    BASE: Blockchain.Base,
-    ARB: Blockchain.Arb
+    "ARC-TESTNET": "ARC-TESTNET" as EvmBlockchain,
+    "BASE-SEPOLIA": "BASE-SEPOLIA" as EvmBlockchain,
+    "ARB-SEPOLIA": "ARB-SEPOLIA" as EvmBlockchain,
+    BASE: "BASE" as EvmBlockchain,
+    ARB: "ARB" as EvmBlockchain
   };
   return values[context.circleBlockchain];
 }
+
+
 
 function circleAccountTypeForWallet(accountType: "EOA" | "SCA"): AccountType {
   return accountType;
