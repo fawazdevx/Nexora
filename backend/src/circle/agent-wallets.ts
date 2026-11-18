@@ -1,4 +1,3 @@
-import {Blockchain, initiateDeveloperControlledWalletsClient, type AccountType, type EvmBlockchain} from "@circle-fin/developer-controlled-wallets";
 import {createHash} from "node:crypto";
 import {createPublicClient, encodeFunctionData, formatUnits, http, isAddress, parseAbi, parseEventLogs, parseUnits} from "viem";
 import {keccak256, stringToHex} from "viem/utils";
@@ -9,6 +8,9 @@ import {dispatchNotification} from "../notifications.js";
 import {normalizePolicyV2} from "../policies/engine.js";
 import {assertStoreReady, isVisibleAgent, pushNotification, readStore, updateStore} from "../store.js";
 import type {AgentChainWalletRecord, AgentPolicy, NotificationRecord} from "../store.js";
+import { initiateDeveloperControlledWalletsClient } from "@circle-fin/developer-controlled-wallets";
+import type { Blockchain } from "@circle-fin/developer-controlled-wallets";
+
 
 type CreateAgentWalletInput = {
   operatorAddress: string;
