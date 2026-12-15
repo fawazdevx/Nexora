@@ -3,7 +3,7 @@ import {ArrowRight, BadgeCheck, Store, WalletCards} from "lucide-react";
 import {PageHeader} from "@/components/PageHeader";
 import {apiGet, type AppSnapshot} from "@/lib/api";
 import {shortAddress} from "@/lib/arc";
-import {navigateTo} from "@/lib/router";
+import {listServiceContactHref} from "@/lib/data";
 
 type Builder = {
   address: string;
@@ -50,8 +50,8 @@ export default function BuildersPage() {
       <PageHeader
         kicker="Builder directory"
         title="Public API builders on Nexora"
-        description="Discover builders publishing x402 services, paid APIs, and agent-ready tools across the Nexora marketplace."
-        action={<button className="action-button" onClick={() => navigateTo("/marketplace/new")}>Publish API <ArrowRight size={16} /></button>}
+        description="Builders offering x402 services, paid APIs, and agent-ready tools on Nexora."
+        action={<a className="action-button" href={listServiceContactHref}>List a service <ArrowRight size={16} /></a>}
       />
 
       {error ? <p className="rounded-md border border-magenta/30 bg-magenta/10 p-3 text-sm text-magenta">{error}</p> : null}
@@ -84,11 +84,6 @@ export default function BuildersPage() {
                 </div>
                 <p className="mt-2 break-all font-mono text-xs text-slate-500">{builder.address}</p>
               </div>
-              {builder.services[0]?.id ? (
-                <button className="secondary-button min-h-10 px-4 py-2 text-sm" onClick={() => navigateTo(`/marketplace/services/${encodeURIComponent(builder.services[0].id)}`)}>
-                  View service
-                </button>
-              ) : null}
             </div>
 
             <div className="mt-5 grid gap-3 sm:grid-cols-3">
@@ -99,10 +94,10 @@ export default function BuildersPage() {
 
             <div className="mt-5 grid gap-2">
               {builder.services.slice(0, 3).map((service) => (
-                <button key={service.id} className="surface px-4 py-3 text-left transition hover:border-plasma/30" onClick={() => navigateTo(`/marketplace/services/${encodeURIComponent(service.id)}`)}>
+                <div key={service.id} className="surface px-4 py-3 text-left">
                   <p className="font-medium text-white">{service.name}</p>
                   <p className="mt-1 text-sm text-slate-400">{service.pricePerUnitUsdc} USDC per call · {service.manifest.kind.replaceAll("_", " ")}</p>
-                </button>
+                </div>
               ))}
             </div>
           </article>
@@ -111,7 +106,7 @@ export default function BuildersPage() {
 
       {builders.length === 0 && !error ? (
         <div className="panel">
-          <p className="text-sm text-slate-400">No public builders yet. Publish the first x402 API from the marketplace console.</p>
+          <p className="text-sm text-slate-400">No public builders yet. Contact the Nexora team to list an x402 API.</p>
         </div>
       ) : null}
         </>

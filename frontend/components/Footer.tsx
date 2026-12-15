@@ -10,8 +10,6 @@ const linkGroups: Array<{title: string; links: FooterLink[]}> = [
     title: "Product",
     links: [
       {label: "Agents", href: "/agents"},
-      {label: "Marketplace", href: "/marketplace"},
-      {label: "Perps", href: "/perps"},
       {label: "Swap", href: "/swap"},
       {label: "Save / Earn", href: "/earn"}
     ]

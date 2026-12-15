@@ -1,6 +1,14 @@
+import {currentSessionToken, ensureSessionToken, hasSessionSigner, isAuthRequiredMessage} from "@/lib/auth-session";
+
 const API_URL = import.meta.env.VITE_NEXORA_API_URL ?? "";
 const CONNECTION_ERROR = "Nexora cannot connect right now. Check your connection and try again.";
 const REQUEST_ERROR = "Nexora could not complete this request. Try again in a moment.";
+
+class ApiResponseError extends Error {
+  constructor(message: string, readonly rawMessage: string) {
+    super(message);
+  }
+}
 
 async function parseResponse<T>(response: Response): Promise<T> {
   const raw = await response.text().catch(() => "");
@@ -12,77 +20,70 @@ async function parseResponse<T>(response: Response): Promise<T> {
         : typeof data?.message === "string"
           ? data.message
           : "";
-    throw new Error(publicApiError(message, response.status));
+    throw new ApiResponseError(publicApiError(message, response.status), message);
   }
 
   return data as T;
 }
 
-export async function apiGet<T>(path: string): Promise<T> {
+type RequestInput = {method: "GET" | "POST" | "DELETE"; body?: unknown; headers?: Record<string, string>};
+
+// Every API call carries the connected wallet's session when one exists. If
+// the backend answers that wallet authentication is required, the wallet is
+// asked to sign in once and the request is retried with the new session.
+// A request that already carried a session and was still rejected is for a
+// wallet the session does not cover, so it is not retried.
+async function request<T>(path: string, input: RequestInput): Promise<T> {
+  const existing = currentSessionToken();
+  try {
+    return await send<T>(path, input, existing);
+  } catch (error) {
+    if (!(error instanceof ApiResponseError) || !isAuthRequiredMessage(error.rawMessage) || !hasSessionSigner()) throw error;
+    if (existing) throw error;
+    if (input.headers && Object.keys(input.headers).some((key) => key.toLowerCase() === "authorization")) throw error;
+    const token = await ensureSessionToken();
+    if (!token) throw error;
+    return send<T>(path, input, token);
+  }
+}
+
+async function send<T>(path: string, input: RequestInput, token: string | null): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (input.body !== undefined) headers["content-type"] = "application/json";
+  if (token) headers.authorization = `Bearer ${token}`;
+  Object.assign(headers, input.headers);
   let response: Response;
   try {
-    response = await fetch(buildApiUrl(path));
+    response = await fetch(buildApiUrl(path), {
+      method: input.method,
+      headers: Object.keys(headers).length > 0 ? headers : undefined,
+      body: input.body === undefined ? undefined : JSON.stringify(input.body)
+    });
   } catch {
     throw new Error(apiConnectionHint());
   }
 
   return parseResponse<T>(response);
+}
+
+export async function apiGet<T>(path: string): Promise<T> {
+  return request<T>(path, {method: "GET"});
 }
 
 export async function apiGetWithHeaders<T>(path: string, headers: Record<string, string>): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(buildApiUrl(path), {headers});
-  } catch {
-    throw new Error(apiConnectionHint());
-  }
-
-  return parseResponse<T>(response);
+  return request<T>(path, {method: "GET", headers});
 }
 
 export async function apiPost<T>(path: string, body: unknown): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(buildApiUrl(path), {
-      method: "POST",
-      headers: {"content-type": "application/json"},
-      body: JSON.stringify(body)
-    });
-  } catch {
-    throw new Error(apiConnectionHint());
-  }
-
-  return parseResponse<T>(response);
+  return request<T>(path, {method: "POST", body});
 }
 
 export async function apiPostWithHeaders<T>(path: string, body: unknown, headers: Record<string, string>): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(buildApiUrl(path), {
-      method: "POST",
-      headers: {"content-type": "application/json", ...headers},
-      body: JSON.stringify(body)
-    });
-  } catch {
-    throw new Error(apiConnectionHint());
-  }
-
-  return parseResponse<T>(response);
+  return request<T>(path, {method: "POST", body, headers});
 }
 
 export async function apiDelete<T>(path: string, body?: unknown): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(buildApiUrl(path), {
-      method: "DELETE",
-      headers: body === undefined ? undefined : {"content-type": "application/json"},
-      body: body === undefined ? undefined : JSON.stringify(body)
-    });
-  } catch {
-    throw new Error(apiConnectionHint());
-  }
-
-  return parseResponse<T>(response);
+  return request<T>(path, {method: "DELETE", body});
 }
 
 export type AppSnapshot = {

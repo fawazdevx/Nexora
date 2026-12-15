@@ -170,32 +170,6 @@ export const config = {
     treasury: process.env.TREASURY_ADDRESS ?? "",
     marketplacePublisher: process.env.NEXORA_MARKETPLACE_PUBLISHER_ADDRESS ?? process.env.OWNER_ADDRESS ?? ""
   },
-  perps: {
-    clearinghouse: process.env.PERP_CLEARINGHOUSE_ADDRESS ?? "",
-    oracle: process.env.PERP_ORACLE_ADDRESS ?? "",
-    vault: process.env.PERP_VAULT_ADDRESS ?? "",
-    receipts: process.env.PERP_RECEIPTS_ADDRESS ?? ""
-  },
-  perpsV2: {
-    marketRegistry: process.env.PERP_V2_MARKET_REGISTRY_ADDRESS ?? "",
-    oracle: process.env.PERP_V2_ORACLE_ADDRESS ?? "",
-    collateral: process.env.PERP_V2_COLLATERAL_ADDRESS ?? "",
-    insuranceFund: process.env.PERP_V2_INSURANCE_FUND_ADDRESS ?? "",
-    clearinghouse: process.env.PERP_V2_CLEARINGHOUSE_ADDRESS ?? "",
-    orderSettlement: process.env.PERP_V2_ORDER_SETTLEMENT_ADDRESS ?? "",
-    liquidationEngine: process.env.PERP_V2_LIQUIDATION_ENGINE_ADDRESS ?? "",
-    policyRegistry: process.env.POLICY_REGISTRY_ADDRESS ?? "",
-    oracleReporterAddress: process.env.PERP_V2_ORACLE_REPORTER_ADDRESS ?? "",
-    oracleReporterPrivateKey: process.env.PERP_V2_ORACLE_REPORTER_PRIVATE_KEY ?? "",
-    // Funding keeper: may reuse the oracle reporter key (pokeFunding is permissionless) or a dedicated EOA.
-    fundingKeeperAddress: process.env.PERP_V2_FUNDING_KEEPER_ADDRESS ?? process.env.PERP_V2_ORACLE_REPORTER_ADDRESS ?? "",
-    fundingKeeperPrivateKey: process.env.PERP_V2_FUNDING_KEEPER_PRIVATE_KEY ?? process.env.PERP_V2_ORACLE_REPORTER_PRIVATE_KEY ?? "",
-    indexerFromBlock: normalizeBoundedInteger(process.env.PERP_V2_INDEXER_FROM_BLOCK, 0, 0, Number.MAX_SAFE_INTEGER),
-    oraclePollIntervalMs: normalizeBoundedInteger(process.env.PERP_V2_ORACLE_POLL_INTERVAL_MS, 10_000, 2_000, 60_000),
-    fundingPollIntervalMs: normalizeBoundedInteger(process.env.PERP_V2_FUNDING_POLL_INTERVAL_MS, 300_000, 30_000, 3_600_000),
-    sourceMaxAgeSeconds: normalizeBoundedInteger(process.env.PERP_V2_SOURCE_MAX_AGE_SECONDS, 20, 5, 90),
-    sourceMaxDisagreementBps: normalizeBoundedInteger(process.env.PERP_V2_SOURCE_MAX_DISAGREEMENT_BPS, 100, 25, 500)
-  },
   earnOptimizer: {
     enabled: (process.env.SAVE_EARN_OPTIMIZER_ENABLED ?? "true").toLowerCase() !== "false",
     executionEnabled: (process.env.SAVE_EARN_OPTIMIZER_EXECUTION_ENABLED ?? "false").toLowerCase() === "true",
@@ -256,7 +230,13 @@ export const config = {
   },
   security: {
     authSecret: process.env.NEXORA_AUTH_SECRET ?? process.env.AUTH_SECRET ?? "nexora-local-dev-secret",
-    requireSignedAuth: (process.env.NEXORA_REQUIRE_SIGNED_AUTH ?? "false").toLowerCase() === "true",
+    // Signed wallet auth is enforced by default. Only an explicit
+    // NEXORA_ALLOW_UNSIGNED_AUTH=true (local development) relaxes it, and an
+    // explicit NEXORA_REQUIRE_SIGNED_AUTH=true always wins. Read at call time
+    // so the effective value cannot drift from the environment.
+    get requireSignedAuth() {
+      return signedAuthRequired(process.env);
+    },
     adminSecret: process.env.NEXORA_ADMIN_SECRET ?? "",
     webhookSecret: process.env.CIRCLE_WEBHOOK_SECRET ?? process.env.NEXORA_WEBHOOK_SECRET ?? "",
     indexerSecret: process.env.NEXORA_INDEXER_SECRET ?? ""
@@ -344,4 +324,9 @@ function defaultCircleGatewayFacilitatorUrl(mode: string | undefined) {
   return normalizeCircleGatewaySellerMode(mode) === "mainnet"
     ? "https://gateway-api.circle.com"
     : "https://gateway-api-testnet.circle.com";
+}
+
+export function signedAuthRequired(env: Record<string, string | undefined>) {
+  if ((env.NEXORA_REQUIRE_SIGNED_AUTH ?? "").trim().toLowerCase() === "true") return true;
+  return (env.NEXORA_ALLOW_UNSIGNED_AUTH ?? "").trim().toLowerCase() !== "true";
 }

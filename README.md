@@ -176,7 +176,7 @@ POST /api/x402/facilitator-settle
 GET  /.well-known/x402
 ```
 
-### 5. Paid-service marketplace
+### 5. Paid services
 
 Nexora exposes six reference services through standard HTTP `402` payment flows:
 
@@ -189,7 +189,7 @@ Nexora exposes six reference services through standard HTTP `402` payment flows:
 | Landing Page Copy Reviewer | Review product messaging |
 | Grant Application Reviewer | Review application clarity and completeness |
 
-The Marketplace also supports verified independent publishers. Nexora checks the publisher, route, service identifier, endpoint, price, active state, and publication evidence before displaying an onchain service.
+There is no self-serve marketplace page or publishing flow in the app. Independent publishers who want a service listed contact the Nexora team ([nexora.protocol@gmail.com](mailto:nexora.protocol@gmail.com)); Nexora checks the publisher, route, service identifier, endpoint, price, active state, and publication evidence before listing an onchain service.
 
 ### 6. Receipts, memos, and agent memory
 
@@ -258,12 +258,6 @@ The optimizer reevaluates each configured profile every 24 hours. It considers r
 The current Arc Testnet configuration exposes XyloNet as the only executable vault route. The optimizer stays in XyloNet until another reviewed adapter exposes complete, executable telemetry.
 
 The optimizer is deterministic and telemetry-driven. Automatic execution remains opt-in.
-
-### Nexora Perps on Arc Testnet
-
-The existing `/perps` experience is the V1 testnet prototype and remains separate from V2. It provides oracle-priced BTC/USD, ETH/USD, and SOL/USD positions with hot-wallet and Circle-agent entry points; its current liquidity and execution constraints are described in [`docs/perps.md`](docs/perps.md).
-
-The separate `/perps/v2` testnet terminal uses non-custodial EIP-712 bilateral limit orders, an untrusted PostgreSQL relay, and onchain fill/accounting validation. It supports Arc Testnet USDC collateral, isolated margin, reduce-only orders, capped risk settings, a single-reporter two-exchange testnet price input, and a real-counterparty full-close liquidation path. The relay cannot move collateral. Market orders, funding, partial/automatic liquidation, LP/backstop liquidity, cross margin, and independent audits remain unimplemented. V2 markets are disabled by default and must not be described as production-ready. See the V2 deployment, architecture, threat model, risk model and settlement specification in [`docs/perps-v2-deployment.md`](docs/perps-v2-deployment.md).
 
 ### 9. Arc stablecoin swaps and Circle Gateway
 
@@ -670,11 +664,6 @@ Report suspected vulnerabilities privately to the repository owner. Do not publi
 | [`docs/application-payments.md`](docs/application-payments.md) | SaaS, marketplace, subscription, escrow and treasury architecture |
 | [`docs/game-payments.md`](docs/game-payments.md) | Game purchases, prize systems and entitlements |
 | [`docs/circle-gateway-sellers.md`](docs/circle-gateway-sellers.md) | Circle Gateway seller services and verification |
-| [`docs/perps.md`](docs/perps.md) | Arc Testnet Perps flow, Circle agent execution, configuration and limitations |
-| [`docs/perps-v2-architecture.md`](docs/perps-v2-architecture.md) | Separate V2 architecture, custody and execution decisions |
-| [`docs/perps-v2-threat-model.md`](docs/perps-v2-threat-model.md) | V2 threat actors, attacks and residual risks |
-| [`docs/perps-v2-risk-model.md`](docs/perps-v2-risk-model.md) | V2 margin, caps, fees, insurance and risk assumptions |
-| [`docs/perps-v2-deployment.md`](docs/perps-v2-deployment.md) | Fresh Arc Testnet deployment runbook and operational gates |
 | [`contracts/`](contracts/) | Solidity contracts and Foundry tests |
 
 ---

@@ -150,6 +150,11 @@ export async function authorizeX402(input: AuthorizeInput) {
   const agent = input.agentId
     ? store.agents.find((item) => isVisibleAgent(item) && item.id === input.agentId)
     : store.agents.find((item) => isVisibleAgent(item) && item.operatorAddress.toLowerCase() === input.payer.toLowerCase());
+  // An explicit agentId must belong to the payer: a payer may never spend
+  // against, or later settle from, another operator's agent.
+  if (input.agentId && agent && agent.operatorAddress.toLowerCase() !== input.payer.toLowerCase()) {
+    throw new Error("agentId does not belong to the payer's agent operator wallet");
+  }
   const agentWallet = agentWalletAddressForService(agent, service);
 
   let effectiveUnits = input.units;
