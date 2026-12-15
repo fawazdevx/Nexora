@@ -56,7 +56,7 @@ test.before(async () => {
 test.beforeEach(async () => {
   await store.updateStore((state) => {
     state.agents = [agentRecord("victim-agent", victim.address), agentRecord("victim-agent-2", victim.address), agentRecord("attacker-agent", attacker.address)];
-    state.services = [serviceRecord()];
+    state.services = [serviceRecord(), {...(serviceRecord() as object), id: "svc-offchain", chainServiceId: undefined, endpointHash: "0x" + "1".repeat(64)} as never];
     state.payments = [];
     state.notifications = [];
   });
@@ -139,6 +139,29 @@ test("settle: the agent's operator passes authentication and reaches the Circle 
   assert.match(errorOf(response), /Circle API key is required/);
 });
 
+test("settle (no agent): an unauthenticated caller cannot mark an off-chain payment settled", async () => {
+  const authorizationId = await authorizedPayment("svc-offchain");
+  const response = await settle({authorizationId});
+  assert.equal(response.status, 400);
+  assert.match(errorOf(response), /payer authentication required/);
+  assert.equal(await paymentStatus(authorizationId), "authorized");
+});
+
+test("settle (no agent): a different operator cannot settle the victim's payment", async () => {
+  const authorizationId = await authorizedPayment("svc-offchain");
+  const response = await settle({authorizationId}, await tokenFor(attacker));
+  assert.equal(response.status, 400);
+  assert.match(errorOf(response), /payer authentication required/);
+  assert.equal(await paymentStatus(authorizationId), "authorized");
+});
+
+test("settle (no agent): the payer can settle its own off-chain payment", async () => {
+  const authorizationId = await authorizedPayment("svc-offchain");
+  const response = await settle({authorizationId}, await tokenFor(victim));
+  assert.equal(response.status, 200, errorOf(response));
+  assert.equal(await paymentStatus(authorizationId), "settled");
+});
+
 function agentRecord(id: string, operatorAddress: string) {
   return {
     id,
@@ -207,7 +230,7 @@ async function tokenFor(account: typeof victim) {
   return (authResponse.body as {token: string}).token;
 }
 
-function authorize(body: {payer: string; agentId?: string}, token?: string) {
+function authorize(body: {payer: string; agentId?: string; serviceId?: string}, token?: string) {
   return backend.handleAppRequest({
     method: "POST",
     url: "/api/x402/authorize",
@@ -225,10 +248,14 @@ function settle(body: {authorizationId: string; agentId?: string}, token?: strin
   });
 }
 
-async function authorizedPayment() {
-  const response = await authorize({payer: victim.address, agentId: "victim-agent"}, await tokenFor(victim));
+async function authorizedPayment(serviceId = "svc-x402") {
+  const response = await authorize({payer: victim.address, agentId: "victim-agent", serviceId}, await tokenFor(victim));
   assert.equal(response.status, 200, errorOf(response));
   return (response.body as {authorizationId: string}).authorizationId;
+}
+
+async function paymentStatus(authorizationId: string) {
+  return (await store.readStore()).payments.find((payment) => payment.authorizationId === authorizationId)?.status;
 }
 
 async function paymentCount() {

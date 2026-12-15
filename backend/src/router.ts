@@ -996,6 +996,12 @@ export async function handleAppRequest(req: AppRequest): Promise<AppResponse> {
         });
         return ok(settlement);
       }
+      // Without an agent, settlement records the payer's own payment (and for
+      // services without a chainServiceId it needs no transaction proof), so
+      // only a signed session for the payment's payer may settle it.
+      const store = await readStore();
+      const payment = store.payments.find((item) => item.authorizationId === authorizationId || item.id === authorizationId);
+      if (payment) assertAuthenticatedTokenAddress(auth, payment.payer, "payer");
       const settlement = await settleX402({
         authorizationId,
         txHash: optionalTxHash(body.txHash),
