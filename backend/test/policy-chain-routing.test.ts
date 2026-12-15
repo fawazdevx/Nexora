@@ -14,6 +14,8 @@ const botMainnetPolicyRegistry = "0x5555555555555555555555555555555555555555";
 process.env.DATABASE_URL = "";
 process.env.NEXORA_STORE_PATH = join(tempDirectory, "store.json");
 process.env.CIRCLE_API_KEY = "";
+// Exercises policy-save routing, not auth: opt into the local-dev unsigned mode.
+process.env.NEXORA_ALLOW_UNSIGNED_AUTH = "true";
 process.env.ARC_CHAIN_ID = "";
 process.env.BASE_SEPOLIA_CHAIN_ID = "";
 process.env.ARB_SEPOLIA_CHAIN_ID = "";

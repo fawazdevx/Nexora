@@ -256,7 +256,13 @@ export const config = {
   },
   security: {
     authSecret: process.env.NEXORA_AUTH_SECRET ?? process.env.AUTH_SECRET ?? "nexora-local-dev-secret",
-    requireSignedAuth: (process.env.NEXORA_REQUIRE_SIGNED_AUTH ?? "false").toLowerCase() === "true",
+    // Signed wallet auth is enforced by default. Only an explicit
+    // NEXORA_ALLOW_UNSIGNED_AUTH=true (local development) relaxes it, and an
+    // explicit NEXORA_REQUIRE_SIGNED_AUTH=true always wins. Read at call time
+    // so the effective value cannot drift from the environment.
+    get requireSignedAuth() {
+      return signedAuthRequired(process.env);
+    },
     adminSecret: process.env.NEXORA_ADMIN_SECRET ?? "",
     webhookSecret: process.env.CIRCLE_WEBHOOK_SECRET ?? process.env.NEXORA_WEBHOOK_SECRET ?? "",
     indexerSecret: process.env.NEXORA_INDEXER_SECRET ?? ""
@@ -344,4 +350,9 @@ function defaultCircleGatewayFacilitatorUrl(mode: string | undefined) {
   return normalizeCircleGatewaySellerMode(mode) === "mainnet"
     ? "https://gateway-api.circle.com"
     : "https://gateway-api-testnet.circle.com";
+}
+
+export function signedAuthRequired(env: Record<string, string | undefined>) {
+  if ((env.NEXORA_REQUIRE_SIGNED_AUTH ?? "").trim().toLowerCase() === "true") return true;
+  return (env.NEXORA_ALLOW_UNSIGNED_AUTH ?? "").trim().toLowerCase() !== "true";
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-process.env.NEXORA_REQUIRE_SIGNED_AUTH = "false";
+process.env.NEXORA_ALLOW_UNSIGNED_AUTH = "true";
 process.env.USDC_ADDRESS = "0x3600000000000000000000000000000000000000";
 process.env.NEXORA_GATEWAY_MAX_TRANSFER_USDC = "100";
 

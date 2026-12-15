@@ -926,7 +926,13 @@ export async function handleAppRequest(req: AppRequest): Promise<AppResponse> {
     }
 
     if (req.method === "POST" && path === "/api/x402/authorize") {
+      // Authorizing spends the payer's agent policy budget (and the agent is
+      // resolved from the payer when no agentId is given), so the caller must
+      // hold a signed wallet session for the payer. Strict: the local-dev
+      // unsigned-auth opt-out never applies to payment routes. authorizeX402
+      // additionally checks that an explicit agentId belongs to the payer.
       const payer = requiredAddress(body.payer, "payer");
+      assertAuthenticatedTokenAddress(auth, payer, "payer");
       return ok(await authorizeX402({
         serviceId: requiredLimitedString(body.serviceId, "serviceId", 120),
         payer,
@@ -946,6 +952,18 @@ export async function handleAppRequest(req: AppRequest): Promise<AppResponse> {
         const payment = store.payments.find((item) => item.authorizationId === authorizationId || item.id === authorizationId);
         const service = payment ? store.services.find((item) => item.id === payment.serviceId) : null;
         if (!payment || !service) throw new Error("settlement authorization not found");
+        // Settling with an agentId pays from that agent's Circle wallet. Only a
+        // signed session for the agent's operator may trigger it (strict, no
+        // dev opt-out), and only for a payment authorized for that same agent.
+        const agent = store.agents.find((item) => item.id === agentId);
+        if (!agent) throw new Error("agent wallet not found");
+        assertAuthenticatedTokenAddress(auth, agent.operatorAddress, "operatorAddress");
+        if (payment.payer.toLowerCase() !== agent.operatorAddress.toLowerCase()) {
+          throw new Error("operatorAddress authentication required");
+        }
+        if (payment.agentId && payment.agentId !== agentId) {
+          throw new Error("settlement was authorized for a different agent");
+        }
         if (!service.chainServiceId) throw new Error("service is not published on-chain");
         const circleSettlement = await submitAgentX402Settlement({
           agentId,
