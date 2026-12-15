@@ -102,7 +102,6 @@ export default function HomePage() {
 
   const mainAreas = [
     {title: "Agent wallets", copy: pendingAgents > 0 ? `${pendingAgents} pending wallet${pendingAgents === 1 ? "" : "s"} need review.` : "Create and manage policy-controlled agent wallets.", href: "/agents", icon: WalletCards},
-    {title: "Marketplace", copy: services.length > 0 ? `${services.length} paid service${services.length === 1 ? "" : "s"} available.` : "Publish or buy x402 paid APIs.", href: "/marketplace", icon: Store},
     {title: "Escrow", copy: "Fund work agreements in USDC and release after verification.", href: "/escrow", icon: BriefcaseBusiness},
     {title: "Revenue", copy: "Compare on-chain treasury balance with app-recorded fees and volume.", href: "/revenue", icon: Landmark},
     {title: "Developer docs", copy: "Install the SDK or test the x402 playground.", href: "/docs/api", icon: Code2}
@@ -196,7 +195,7 @@ export default function HomePage() {
             </h2>
             <p className="muted-copy mt-5 max-w-2xl">
               {isConnected ? (
-                <>Signed in as <b className="font-semibold text-white"><ArcNameLabel address={address} fallback={shortAddress(address)} /></b>. Review policy status, payment receipts, marketplace services, and treasury-linked activity.</>
+                <>Signed in as <b className="font-semibold text-white"><ArcNameLabel address={address} fallback={shortAddress(address)} /></b>. Review policy status, payment receipts, paid services, and treasury-linked activity.</>
               ) : (
                 "Connect your wallet to create an agent wallet, publish or buy paid APIs, use escrow, and track USDC activity."
               )}
@@ -462,7 +461,7 @@ export default function HomePage() {
               })}
             </ol>
           ) : (
-            <p className="surface p-5 text-sm font-medium text-slate-400">No payment activity yet. Publish or buy a marketplace service to create the first receipt.</p>
+            <p className="surface p-5 text-sm font-medium text-slate-400">No payment activity yet. Paid x402 requests from your agents will create the first receipt.</p>
           )}
         </div>
 
@@ -476,10 +475,6 @@ export default function HomePage() {
             </button>
             <button onClick={() => navigateTo("/x402/playground")} className="surface flex items-center justify-between px-4 py-3.5 text-left text-sm font-semibold text-white transition hover:border-plasma/30">
               <span className="flex items-center gap-2.5"><RadioTower size={16} className="text-orchid" /> x402 playground</span>
-              <ArrowRight size={15} className="text-slate-600" />
-            </button>
-            <button onClick={() => navigateTo("/marketplace/new")} className="surface flex items-center justify-between px-4 py-3.5 text-left text-sm font-semibold text-white transition hover:border-plasma/30">
-              <span className="flex items-center gap-2.5"><Store size={16} className="text-orchid" /> Publish a service</span>
               <ArrowRight size={15} className="text-slate-600" />
             </button>
             <button onClick={() => navigateTo("/earn")} className="surface flex items-center justify-between px-4 py-3.5 text-left text-sm font-semibold text-white transition hover:border-plasma/30">
@@ -616,6 +611,5 @@ function nextAction(input: {
   if (input.agents === 0) return {label: "Create agent", copy: "Create your first agent wallet before setting spending rules or buying paid services.", href: "/agents"};
   if (input.readyAgents === 0) return {label: "Review agents", copy: "Your agent wallet is being prepared. Check agent status before using policy-gated payments.", href: "/agents"};
   if (input.policySaves === 0) return {label: "Save policy", copy: "Set policy limits and allowlists before letting an agent make payments.", href: "/settings/policies"};
-  if (input.services === 0) return {label: "Publish service", copy: "Publish your first paid API or browse the marketplace for available services.", href: "/marketplace/new"};
-  return {label: "Open marketplace", copy: "Your workspace is ready. Try a paid service, escrow flow, or Save/Earn action.", href: "/marketplace"};
+  return {label: "View payments", copy: "Your workspace is ready. Review payment receipts, escrow, or Save/Earn.", href: "/payments"};
 }

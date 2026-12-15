@@ -1,12 +1,10 @@
 import {
   ArrowRightLeft,
-  Activity,
   Bell,
   BookOpen,
   Bot,
   Brain,
   BriefcaseBusiness,
-  CircleDollarSign,
   Coins,
   Gauge,
   Home,
@@ -16,12 +14,14 @@ import {
   PlayCircle,
   RadioTower,
   ShieldCheck,
-  Store,
   UserCog,
   UsersRound,
   Zap
 } from "lucide-react";
 import type {LucideIcon} from "lucide-react";
+
+/** Service listing is handled by the Nexora team; there is no self-serve publish flow. */
+export const listServiceContactHref = "mailto:nexora.protocol@gmail.com?subject=List%20a%20service%20on%20Nexora";
 
 export type NavLeaf = {href: string; label: string; icon: LucideIcon; description: string};
 export type NavGroup = {label: string; items: NavLeaf[]};
@@ -35,8 +35,6 @@ export const navGroups: NavGroup[] = [
       {href: "/agents", label: "Agents", icon: Bot, description: "Create and manage agent wallets"},
       {href: "/automation", label: "Automation", icon: PlayCircle, description: "Agent recipes and safety actions"},
       {href: "/memory", label: "Memory", icon: Brain, description: "Memo-backed agent spend context"},
-      {href: "/marketplace", label: "Marketplace", icon: Store, description: "Discover and buy paid APIs"},
-      {href: "/circle-marketplace", label: "Circle Marketplace", icon: CircleDollarSign, description: "Pay Circle x402 services under policy"},
       {href: "/escrow", label: "Escrow", icon: BriefcaseBusiness, description: "USDC work agreements"},
       {href: "/payments", label: "Payments", icon: Coins, description: "Settled payment receipts"}
     ]
@@ -45,7 +43,6 @@ export const navGroups: NavGroup[] = [
     label: "Earn & Trade",
     items: [
       {href: "/earn", label: "Save / Earn", icon: Zap, description: "Route USDC into Arc strategies"},
-      {href: "/perps", label: "Perps", icon: Activity, description: "Signed orders with onchain Arc settlement"},
       {href: "/swap", label: "Swap", icon: ArrowRightLeft, description: "Compare Arc liquidity routes"},
       {href: "/gateway", label: "Gateway", icon: Network, description: "Unified USDC balance"},
       {href: "/revenue", label: "Revenue", icon: Landmark, description: "Treasury fees vs gross volume"}
