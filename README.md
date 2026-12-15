@@ -176,7 +176,7 @@ POST /api/x402/facilitator-settle
 GET  /.well-known/x402
 ```
 
-### 5. Paid-service marketplace
+### 5. Paid services
 
 Nexora exposes six reference services through standard HTTP `402` payment flows:
 
@@ -189,7 +189,7 @@ Nexora exposes six reference services through standard HTTP `402` payment flows:
 | Landing Page Copy Reviewer | Review product messaging |
 | Grant Application Reviewer | Review application clarity and completeness |
 
-The Marketplace also supports verified independent publishers. Nexora checks the publisher, route, service identifier, endpoint, price, active state, and publication evidence before displaying an onchain service.
+There is no self-serve marketplace page or publishing flow in the app. Independent publishers who want a service listed contact the Nexora team ([nexora.protocol@gmail.com](mailto:nexora.protocol@gmail.com)); Nexora checks the publisher, route, service identifier, endpoint, price, active state, and publication evidence before listing an onchain service.
 
 ### 6. Receipts, memos, and agent memory
 

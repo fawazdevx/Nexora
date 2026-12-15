@@ -6,10 +6,6 @@ import AutomationPage from "@/app/automation/page";
 import AgentMemoryPage from "@/app/memory/page";
 import EarnPage from "@/app/earn/page";
 import SwapPage from "@/app/swap/page";
-import MarketplacePage from "@/app/marketplace/page";
-import CircleMarketplacePage from "@/app/circle-marketplace/page";
-import NewMarketplaceServicePage from "@/app/marketplace/new/page";
-import MarketplaceServicePage from "@/app/marketplace/service/page";
 import ApiDocsPage from "@/app/docs/api/page";
 import BuildersPage from "@/app/builders/page";
 import X402PlaygroundPage from "@/app/x402/playground/page";
@@ -36,9 +32,6 @@ const routes: Record<string, React.ComponentType> = {
   "/memory": AgentMemoryPage,
   "/earn": EarnPage,
   "/swap": SwapPage,
-  "/marketplace": MarketplacePage,
-  "/circle-marketplace": CircleMarketplacePage,
-  "/marketplace/new": NewMarketplaceServicePage,
   "/builders": BuildersPage,
   "/docs/api": ApiDocsPage,
   "/x402/playground": X402PlaygroundPage,
@@ -78,9 +71,6 @@ export default function App() {
   const Page = useMemo(() => routes[pathname] ?? null, [pathname]);
 
   if (Page) return <Page />;
-
-  const serviceMatch = pathname.match(/^\/marketplace\/services\/([^/]+)$/);
-  if (serviceMatch) return <MarketplaceServicePage serviceId={decodeURIComponent(serviceMatch[1])} />;
 
   const receiptMatch = pathname.match(/^\/receipts\/([^/]+)$/);
   if (receiptMatch) return <ReceiptPage receiptId={decodeURIComponent(receiptMatch[1])} />;

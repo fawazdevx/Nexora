@@ -10,6 +10,7 @@ import {apiGet, apiUrlFor} from "@/lib/api";
 import {arcTestnet, shortAddress} from "@/lib/arc";
 import {timeAgo} from "@/lib/time";
 import {navigateTo} from "@/lib/router";
+import {listServiceContactHref} from "@/lib/data";
 import {useAppSnapshot} from "@/hooks/useAppSnapshot";
 
 type Snapshot = NonNullable<ReturnType<typeof useAppSnapshot>["data"]>;
@@ -129,12 +130,12 @@ export default function DeveloperDashboardPage() {
       <PageHeader
         kicker="Developer dashboard"
         title="Hosted x402 revenue"
-        description="Track published APIs, marketplace revenue, facilitator fees, and active escrows."
+        description="Track published APIs, service revenue, facilitator fees, and active escrows."
         action={
           <div className="flex flex-wrap gap-2">
             <button className="secondary-button" onClick={() => void load()} disabled={refreshing}><RefreshCw size={16} className={refreshing ? "animate-spin" : ""} /> Refresh</button>
             <button className="secondary-button" onClick={() => navigateTo("/x402/playground")}>Playground</button>
-            <button className="action-button" onClick={() => navigateTo("/marketplace/new")}>Publish API <ArrowRight size={16} /></button>
+            <a className="action-button" href={listServiceContactHref}>List a service <ArrowRight size={16} /></a>
           </div>
         }
       />
@@ -281,7 +282,7 @@ export default function DeveloperDashboardPage() {
             <p className="section-kicker">Your services</p>
             <h2 className="mt-1 text-xl font-bold text-white">Revenue by service</h2>
           </div>
-          <button className="secondary-button min-h-10 px-3 py-2 text-sm" onClick={() => navigateTo("/marketplace/new")}><Plus size={15} /> Publish</button>
+          <a className="secondary-button min-h-10 px-3 py-2 text-sm" href={listServiceContactHref}><Plus size={15} /> List a service</a>
         </div>
 
         {loading ? (
@@ -319,7 +320,6 @@ export default function DeveloperDashboardPage() {
                         <p className="text-[11px] text-slate-500">{share.toFixed(0)}% · ${row.gross.toFixed(2)} gross</p>
                       </div>
                       <CopyIcon value={row.service.id} label="service id" />
-                      <button type="button" onClick={() => navigateTo(`/marketplace/services/${encodeURIComponent(row.service.id)}`)} className="text-slate-500 transition hover:text-orchid" aria-label="View service page"><ExternalLink size={14} /></button>
                     </div>
                   </div>
                   <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/[0.06]">
@@ -349,7 +349,7 @@ export default function DeveloperDashboardPage() {
           {loading ? (
             <div className="space-y-2">{[0, 1, 2].map((index) => <div key={index} className="shimmer h-12 w-full rounded-xl" />)}</div>
           ) : feed.length === 0 ? (
-            <p className="text-sm text-slate-400">No paid executions in this range. Settled marketplace payments will appear here.</p>
+            <p className="text-sm text-slate-400">No paid executions in this range. Settled service payments will appear here.</p>
           ) : (
             <ol className="relative ml-1.5 border-l border-white/[0.1]">
               {feed.slice(0, 8).map((payment) => (
@@ -406,7 +406,7 @@ export default function DeveloperDashboardPage() {
 
 function GetStarted() {
   const steps = [
-    {icon: Plus, title: "Publish a service", copy: "Define an x402 API priced per request in USDC.", cta: "Publish API", href: "/marketplace/new"},
+    {icon: Plus, title: "List a service", copy: "Contact the Nexora team to list an x402 API priced per request in USDC.", cta: "Contact us", href: listServiceContactHref},
     {icon: Code2, title: "Integrate the SDK", copy: "Protect your route with the Nexora middleware.", cta: "Read docs", href: "/docs/api"},
     {icon: Rocket, title: "Earn USDC", copy: "Settled payments and revenue appear here.", cta: "Open playground", href: "/x402/playground"}
   ];
@@ -422,7 +422,9 @@ function GetStarted() {
             </div>
             <p className="mt-3 font-semibold text-white">{step.title}</p>
             <p className="mt-1 flex-1 text-sm leading-6 text-slate-400">{step.copy}</p>
-            <button onClick={() => navigateTo(step.href)} className="secondary-button mt-3 w-full justify-center text-sm">{step.cta}</button>
+            {step.href.startsWith("mailto:")
+              ? <a href={step.href} className="secondary-button mt-3 w-full justify-center text-sm">{step.cta}</a>
+              : <button onClick={() => navigateTo(step.href)} className="secondary-button mt-3 w-full justify-center text-sm">{step.cta}</button>}
           </div>
         );
       })}
