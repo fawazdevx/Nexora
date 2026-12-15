@@ -136,7 +136,7 @@ export function serviceCategory(service: MarketplaceService): MarketplaceCategor
   if (/(escrow|milestone|dispute|release|refund|agreement|deadline)/.test(marker)) return "escrow";
   if (/(sanction|kyc|aml|compliance|counterparty|screening|audit export|travel rule)/.test(marker)) return "compliance";
   if (/(treasury|stablecoin|route|balance|cash|fx|eurc|usdc|payout|liquidity)/.test(marker)) return "treasury";
-  if (/(trade|swap|quote|price|market|order|slippage|liquidation|margin|perp)/.test(marker)) return "trading";
+  if (/(trade|swap|quote|price|market|order|slippage|liquidation|margin)/.test(marker)) return "trading";
   if (/(yield|vault|apy|rebalance|earn|strategy|deposit)/.test(marker)) return "yield";
   if (/(contract|policy|risk|approval|wallet|simulation|allowlist|safety|revoke|drain)/.test(marker)) return "risk";
   if (/(research|social|domain|meeting|brief|content|phone|trend|x account|twitter|data)/.test(marker)) return "data";

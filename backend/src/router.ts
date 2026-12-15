@@ -1,7 +1,7 @@
 import {config} from "./config.js";
 import {createPublicClient, formatUnits, http, isAddress, pad, parseAbi, zeroAddress, type Hex} from "viem";
 import {authorizeX402, paymentRequired, PolicyBlockedError, settleX402} from "./x402/facilitator.js";
-import {addMissingAgentChainWallets, createAgentWallet, ensureCircleAgentPolicyRegistration, refreshPendingCircleWallets, submitAgentPerpsExecution, submitAgentX402Settlement, updateAgentPolicy, upsertExternalPolicyWallet, type AgentPerpsAction} from "./circle/agent-wallets.js";
+import {addMissingAgentChainWallets, createAgentWallet, ensureCircleAgentPolicyRegistration, refreshPendingCircleWallets, submitAgentX402Settlement, updateAgentPolicy, upsertExternalPolicyWallet} from "./circle/agent-wallets.js";
 import {approveCircleAgentPaymentIntent, circleAgentMarketplaceReadiness, circleAgentPaymentIntentAuthorization, completeCircleAgentPaymentIntentFromReceipt, createCircleAgentPaymentIntent, executeCircleAgentPaymentIntent, inspectCircleAgentService, payCircleAgentService, preflightCircleAgentPayment, rejectCircleAgentPaymentIntent, searchCircleAgentServices} from "./circle/agent-marketplace.js";
 import {circleGatewayDiscoveryDocument, circleGatewaySellerCatalog, executeCircleGatewaySellerRequest} from "./circle/gateway-seller.js";
 import {listEarnOpportunities} from "./earn/opportunities.js";
@@ -10,7 +10,7 @@ import {activatePlan, canonicalMarketplaceCatalog, discoveryDocument, executeBui
 import {operatorProfile} from "./identity/operators.js";
 import {integrationReadiness} from "./readiness.js";
 import {synthraApproval, synthraQuote, synthraReadiness, synthraSwap} from "./swap/synthra.js";
-import {indexedAnalytics, perpsV2Activity, perpsV2MarketStats, perpsV2MarketTrades, syncArcIndexer} from "./indexer/arc.js";
+import {indexedAnalytics, syncArcIndexer} from "./indexer/arc.js";
 import {normalizeMemo, paymentMemoSummary, publicMemoView} from "./memos.js";
 import {
   dispatchNotification,
@@ -57,8 +57,6 @@ import {buildSettlementRequirements, settlementConfigured, settlementNetwork, ve
 import {evaluateAgentPolicy} from "./policies/engine.js";
 import {readBotChainReadiness} from "./botchain/readiness.js";
 import {createVComputePaymentQuote} from "./botchain/vcompute.js";
-import {readPerpV2Readiness} from "./perps/v2/readiness.js";
-import {markPerpV2NonceCancelled, readPerpV2OrderBook, submitPerpV2Order} from "./perps/v2/order-relay.js";
 import type {AgentApprovalRequestRecord, EscrowRecord, IndexedChainEventRecord, PaymentRecord, RevenueRecord, SubscriptionRecord} from "./store.js";
 
 const erc20BalanceAbi = parseAbi(["function balanceOf(address account) view returns (uint256)"]);
@@ -90,42 +88,6 @@ export async function handleAppRequest(req: AppRequest): Promise<AppResponse> {
 
     if (req.method === "GET" && path === "/api/health") {
       return ok({ok: true, network: "Arc Testnet", chainId: config.arc.chainId});
-    }
-
-    if (req.method === "GET" && path === "/api/perps/v2/readiness") {
-      return ok(await readPerpV2Readiness());
-    }
-
-    if (req.method === "GET" && path === "/api/perps/v2/activity") {
-      const wallet = requiredAddress(url.searchParams.get("wallet"), "wallet");
-      const limit = url.searchParams.has("limit")
-        ? requiredPositiveInteger(url.searchParams.get("limit"), "limit", 100)
-        : 50;
-      return ok(await perpsV2Activity(wallet, limit));
-    }
-
-    if (req.method === "GET" && path === "/api/perps/v2/book") {
-      return ok(await readPerpV2OrderBook(requiredBytes32(url.searchParams.get("marketId"), "marketId")));
-    }
-
-    if (req.method === "GET" && path === "/api/perps/v2/trades") {
-      const marketId = requiredBytes32(url.searchParams.get("marketId"), "marketId");
-      const limit = url.searchParams.has("limit")
-        ? requiredPositiveInteger(url.searchParams.get("limit"), "limit", 100)
-        : 50;
-      return ok(await perpsV2MarketTrades(marketId, limit));
-    }
-
-    if (req.method === "GET" && path === "/api/perps/v2/stats") {
-      return ok(await perpsV2MarketStats(requiredBytes32(url.searchParams.get("marketId"), "marketId")));
-    }
-
-    if (req.method === "POST" && path === "/api/perps/v2/orders") {
-      return ok(await submitPerpV2Order({order: body.order, signature: body.signature}));
-    }
-
-    if (req.method === "POST" && path === "/api/perps/v2/orders/cancellation/reconcile") {
-      return ok(await markPerpV2NonceCancelled({trader: body.trader, nonce: body.nonce}));
     }
 
     if (req.method === "GET" && path === "/api/botchain/readiness") {
@@ -372,43 +334,6 @@ export async function handleAppRequest(req: AppRequest): Promise<AppResponse> {
         transactionCapUsdc: requiredUsdcAmount(body.transactionCapUsdc, "transactionCapUsdc"),
         policyV2: optionalPolicyV2(body.policyV2)
       }));
-    }
-
-    if (req.method === "POST" && path.startsWith("/api/agents/") && path.endsWith("/perps")) {
-      const agentId = requiredLimitedString(path.split("/")[3], "agentId", 120);
-      const operatorAddress = requiredAddress(body.operatorAddress, "operatorAddress");
-      assertAuthenticatedTokenAddress(auth, operatorAddress, "operatorAddress");
-      const actionValue = requiredLimitedString(body.action, "action", 16);
-      if (!["deposit", "withdraw", "open", "close"].includes(actionValue)) {
-        throw new Error("action must be deposit, withdraw, open, or close");
-      }
-      const action = actionValue as AgentPerpsAction;
-      if (action === "open" && typeof body.isLong !== "boolean") {
-        throw new Error("isLong must be true or false");
-      }
-      const result = await submitAgentPerpsExecution({
-        agentId,
-        operatorAddress,
-        action,
-        requestId: requiredLimitedString(body.requestId, "requestId", 64),
-        amountUsdc: ["deposit", "withdraw", "open"].includes(action)
-          ? requiredUsdcAmount(body.amountUsdc, "amountUsdc", 1_000_000)
-          : undefined,
-        marketId: ["open", "close"].includes(action)
-          ? requiredBytes32(body.marketId, "marketId")
-          : undefined,
-        isLong: action === "open" ? body.isLong as boolean : undefined,
-        leverageBps: action === "open"
-          ? requiredPositiveInteger(body.leverageBps, "leverageBps", 100_000)
-          : undefined,
-        expectedPrice: action === "open"
-          ? requiredLimitedString(body.expectedPrice, "expectedPrice", 80)
-          : undefined,
-        maxSlippageBps: action === "open"
-          ? optionalBps(body.maxSlippageBps, 100, 200)
-          : undefined
-      });
-      return result.state === "PENDING" ? response(202, result) : ok(result);
     }
 
     if (req.method === "POST" && path === "/api/agents/external-eoa") {
