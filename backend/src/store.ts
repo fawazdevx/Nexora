@@ -23,6 +23,9 @@ export type AgentPolicy = {
     expiresAt: string | null;
     serviceAllowlist: string[];
     requireOnchainPolicy: boolean;
+    // Opt-in: every payment attributed to this agent must carry a valid signed
+    // spend envelope (docs/agent-identity-and-spend-envelopes.md).
+    requireEnvelope?: boolean;
   };
 };
 
@@ -58,7 +61,59 @@ export type AgentWalletRecord = {
   createdAt: string;
   archivedAt?: string | null;
   archiveReason?: string | null;
+  // Version of the operator mandate that is currently valid for this agent.
+  // Raised on every new mandate and on revocation; 0 means none was signed.
+  mandateVersion?: number;
   policy: AgentPolicy;
+};
+
+// An agent signing key registered by the operator (AgentRegistration, EIP-712).
+// Only the key's address is stored: the private key stays with the agent.
+export type AgentCredentialRecord = {
+  agentId: string;
+  agentKey: string;
+  operatorAddress: string;
+  expiresAt: number;
+  nonce: string;
+  signature: string;
+  registeredAt: string;
+  revokedAt: string | null;
+};
+
+// An operator-signed Mandate (EIP-712). `message` is the exact typed-data
+// message the operator signed; `mandateHash` is its EIP-712 struct hash.
+export type AgentMandateRecord = {
+  mandateHash: string;
+  agentId: string;
+  agentKey: string;
+  operatorAddress: string;
+  version: number;
+  message: AgentMandateMessage;
+  signature: string;
+  status: "active" | "superseded" | "revoked";
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AgentMandateMessage = {
+  agentId: string;
+  agentKey: string;
+  maxPerTxUsdc: string;
+  dailyLimitUsdc: string;
+  allowedServices: string[];
+  allowedRecipients: string[];
+  chainIds: number[];
+  validFrom: number;
+  validUntil: number;
+  version: number;
+};
+
+// A consumed spend-envelope nonce (replay guard). Kept until expiresAt + 1 day.
+export type SpendEnvelopeNonceRecord = {
+  agentKey: string;
+  nonce: string;
+  expiresAt: number;
+  createdAt: string;
 };
 
 export type ServiceRecord = {
@@ -139,6 +194,8 @@ export type ServiceManifest = {
   revenueMode: "per_execution";
   platformFeeBps: number;
   webhookUrl?: string | null;
+  // Opt-in: payments for this service must carry a valid signed spend envelope.
+  requireEnvelope?: boolean;
 };
 
 export type PaymentRecord = {
@@ -180,6 +237,9 @@ export type PaymentRecord = {
   } | null;
   createdAt: string;
   settledAt?: string | null;
+  // Set when the payment carried a verified spend envelope.
+  envelopeHash?: string | null;
+  mandateHash?: string | null;
 };
 
 export type PaymentIntentRecord = {
@@ -587,6 +647,10 @@ export type StoreShape = {
   indexedEvents: IndexedChainEventRecord[];
   indexerCursors: IndexerCursorRecord[];
   approvalRequests: AgentApprovalRequestRecord[];
+  agentCredentials: AgentCredentialRecord[];
+  agentMandates: AgentMandateRecord[];
+  // File mode only; in database mode nonces live in spend_envelope_nonces.
+  spendEnvelopeNonces: SpendEnvelopeNonceRecord[];
 };
 
 const CANONICAL_MARKETPLACE_ENDPOINTS = new Set<string>(
@@ -888,6 +952,69 @@ export async function withAgentSpendLock<T>(
   } finally {
     client.release();
   }
+}
+
+// Thrown when a spend-envelope nonce was already consumed for the agent key.
+export class SpendEnvelopeReplayError extends Error {
+  constructor() {
+    super("spend envelope has already been used");
+    this.name = "SpendEnvelopeReplayError";
+  }
+}
+
+const SPEND_ENVELOPE_NONCE_RETENTION_SECONDS = 24 * 60 * 60;
+
+// Consume a spend-envelope nonce exactly once per agent key. Atomic: a unique
+// primary key in database mode, the store write queue in file mode. Expired
+// rows (expiresAt + 1 day) are pruned opportunistically.
+// `nowSeconds` must be the same clock the verifier used for expiry checks.
+export async function claimSpendEnvelopeNonce(input: {agentKey: string; nonce: string; expiresAt: number; nowSeconds?: number}) {
+  const agentKey = input.agentKey.toLowerCase();
+  const nonce = input.nonce.toLowerCase();
+  const nowSeconds = input.nowSeconds ?? Math.floor(Date.now() / 1000);
+
+  if (!config.databaseUrl) {
+    await updateStore((store) => {
+      store.spendEnvelopeNonces = store.spendEnvelopeNonces.filter(
+        (item) => item.expiresAt + SPEND_ENVELOPE_NONCE_RETENTION_SECONDS > nowSeconds
+      );
+      if (store.spendEnvelopeNonces.some((item) => item.agentKey === agentKey && item.nonce === nonce)) {
+        throw new SpendEnvelopeReplayError();
+      }
+      store.spendEnvelopeNonces.push({agentKey, nonce, expiresAt: input.expiresAt, createdAt: new Date().toISOString()});
+    });
+    return;
+  }
+
+  await ensureDatabase();
+  try {
+    await database().query(
+      "insert into spend_envelope_nonces (agent_key, nonce, expires_at) values ($1, $2, to_timestamp($3))",
+      [agentKey, nonce, input.expiresAt]
+    );
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new SpendEnvelopeReplayError();
+    throw error;
+  }
+  await database()
+    .query("delete from spend_envelope_nonces where expires_at < now() - interval '1 day'")
+    .catch(() => undefined);
+}
+
+// Read-only check used by verify-only calls, which must not consume the nonce.
+export async function spendEnvelopeNonceUsed(input: {agentKey: string; nonce: string}) {
+  const agentKey = input.agentKey.toLowerCase();
+  const nonce = input.nonce.toLowerCase();
+  if (!config.databaseUrl) {
+    const store = await readStore();
+    return store.spendEnvelopeNonces.some((item) => item.agentKey === agentKey && item.nonce === nonce);
+  }
+  await ensureDatabase();
+  const result = await database().query(
+    "select 1 from spend_envelope_nonces where agent_key = $1 and nonce = $2",
+    [agentKey, nonce]
+  );
+  return (result.rowCount ?? 0) > 0;
 }
 
 // Deterministic 63-bit advisory-lock key from an arbitrary agent id.
@@ -1945,7 +2072,10 @@ function emptyStore(): StoreShape {
     indexedEvents: [],
     indexerCursors: [],
     paymentIntents: [],
-    approvalRequests: []
+    approvalRequests: [],
+    agentCredentials: [],
+    agentMandates: [],
+    spendEnvelopeNonces: []
   };
 }
 
@@ -1965,6 +2095,9 @@ function normalizeStore(value: unknown): StoreShape {
   store.notificationDeliveries = Array.isArray(store.notificationDeliveries) ? store.notificationDeliveries.map(normalizeNotificationDelivery) : [];
   store.escrowReminderRuns = Array.isArray(store.escrowReminderRuns) ? store.escrowReminderRuns.map(normalizeEscrowReminderRun) : [];
   store.approvalRequests = Array.isArray(store.approvalRequests) ? store.approvalRequests.map(normalizeApprovalRequest) : [];
+  store.agentCredentials = Array.isArray(store.agentCredentials) ? store.agentCredentials : [];
+  store.agentMandates = Array.isArray(store.agentMandates) ? store.agentMandates : [];
+  store.spendEnvelopeNonces = Array.isArray(store.spendEnvelopeNonces) ? store.spendEnvelopeNonces : [];
   store.automationRecipes = Array.isArray(store.automationRecipes) ? store.automationRecipes.map(normalizeAutomationRecipe) : [];
   store.automationRuns = Array.isArray(store.automationRuns) ? store.automationRuns.map(normalizeAutomationRun) : [];
   store.earnOptimizerRuns = Array.isArray(store.earnOptimizerRuns)
@@ -1996,6 +2129,7 @@ function normalizeStore(value: unknown): StoreShape {
     circleAccountType: agent.circleAccountType === "EOA" || agent.circleAccountType === "SCA" ? agent.circleAccountType : null,
     settlementMode: agent.settlementMode === "eoa_memo" || agent.settlementMode === "sca_direct" ? agent.settlementMode : null,
     chainWallets: normalizeAgentChainWallets(agent),
+    mandateVersion: Number.isSafeInteger(agent.mandateVersion) && (agent.mandateVersion ?? 0) > 0 ? agent.mandateVersion : 0,
     policy: normalizeAgentPolicy(agent.policy)
   }));
   store.payments = store.payments.map(normalizePaymentRecord);
@@ -3155,6 +3289,7 @@ async function ensureDatabase() {
   await ensureStoreTable(database());
   await ensureMoneyPathTables(database());
   await ensureNotificationBindingTable(database());
+  await ensureSpendEnvelopeNonceTable(database());
   databaseReady = true;
 }
 
@@ -3211,6 +3346,23 @@ async function ensureMoneyPathTables(client: Pool | PoolClient) {
   await client.query(`
     create index if not exists payment_intents_operator
       on payment_intents (operator_address, created_at desc)
+  `);
+}
+
+// Kept in sync with src/db/schema.sql.
+async function ensureSpendEnvelopeNonceTable(client: Pool | PoolClient) {
+  await client.query(`
+    create table if not exists spend_envelope_nonces (
+      agent_key text not null,
+      nonce text not null,
+      expires_at timestamptz not null,
+      created_at timestamptz not null default now(),
+      primary key (agent_key, nonce)
+    )
+  `);
+  await client.query(`
+    create index if not exists spend_envelope_nonces_expires
+      on spend_envelope_nonces (expires_at)
   `);
 }
 

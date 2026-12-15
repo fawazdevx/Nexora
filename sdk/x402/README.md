@@ -231,6 +231,57 @@ POST /api/x402/facilitator-settle
 
 `/api/x402/facilitator-settle` is intentionally separate from Nexora Marketplace authorization settlement, which requires an internal authorization ID.
 
+## Signed spend envelopes (opt-in)
+
+A spend envelope proves that a payment was made by a specific Nexora agent, within limits its operator signed. It travels in the `X-Nexora-Envelope` header next to the x402 payment header. Payer signatures (EIP-3009) are checked exactly as before; the envelope is an extra check.
+
+How it fits together:
+
+1. The agent creates its own key and keeps it. Nexora never sees it.
+2. The operator registers the key's address and signs a mandate with their wallet, on the Nexora policy page. The mandate commits to the agent's per-payment cap, daily limit, and service and recipient allowlists.
+3. For each payment, the agent signs an envelope that names the exact recipient, amount, asset, chain and request.
+
+Seller side: require envelopes and the middleware forwards them to the facilitator.
+
+```ts
+app.get("/paid", nexoraX402({...config, requireEnvelope: true}), handler);
+```
+
+A request without an envelope gets a `402` with `error: "envelope_required"`, before the facilitator is called. Without `requireEnvelope`, an envelope is still forwarded and fully checked if the agent sends one.
+
+Agent side, paying through the facilitator (EIP-3009):
+
+```ts
+import {encodeAbiParameters, keccak256} from "viem";
+import {privateKeyToAccount} from "viem/accounts";
+import {createSpendEnvelope, encodeEnvelopeHeader, requestHashForPayment, signSpendEnvelope} from "@nexorafi/x402";
+
+const agentKey = privateKeyToAccount(process.env.AGENT_KEY as `0x${string}`);
+
+// `requirements` is the accepted entry of the 402 challenge; `authorization` is
+// the EIP-3009 authorization the payer wallet signed for it.
+const envelope = createSpendEnvelope({
+  mandateHash,                       // from the operator's policy page
+  recipient: requirements.payTo,
+  amountAtomic: authorization.value,
+  asset: requirements.asset,
+  chainId: 5042002,
+  requestHash: requestHashForPayment(
+    {resource: requirements.resource, authorizationNonce: authorization.nonce},
+    {keccak256, encodeAbiParameters}
+  ),
+  ttlSeconds: 300                    // at most 600
+});
+const header = encodeEnvelopeHeader(await signSpendEnvelope(envelope, agentKey));
+// Send it as `X-Nexora-Envelope: ${header}` with the PAYMENT-SIGNATURE header.
+```
+
+For Nexora's own `POST /api/x402/authorize`, set `requestHash` to that request's `requestHash` and `serviceId` to the Nexora service id, and send the header (or a body field `envelope`) with the authorize call.
+
+`verifySpendEnvelope(signed, {agentKey, expected}, {recoverTypedDataAddress})` runs the checks that need no server state (signature, expiry, payment match). Mandate status, key revocation, replay and the operator's policy are checked by the Nexora facilitator. Rejections use reason codes such as `envelope_bad_signature`, `envelope_mismatch:amountAtomic`, `mandate_revoked` and `envelope_replayed`.
+
+Envelopes are not supported on BOT Chain yet. The facilitator refuses them there with `envelope_unsupported_network`, rather than ignoring them.
+
 ## BOT Chain
 
 BOT uses Permit2 because its configured USDT does not expose EIP-3009. Use the dedicated builder so `payTo` and the Permit2 witness always target Meridian's facilitator, not the seller wallet.

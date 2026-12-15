@@ -24,6 +24,7 @@
     "typescript": ">=5.0.0"
   },
   "devDependencies": {
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "viem": "2.57.19"
   }
 }

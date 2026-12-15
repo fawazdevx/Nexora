@@ -33,17 +33,21 @@ export function nexoraX402(config: NexoraX402Config) {
       ?? req.headers["X-PAYMENT"]
     );
     const payment = parseXPaymentHeader(header);
+    const envelope = headerValue(req.headers["x-nexora-envelope"] ?? req.headers["X-Nexora-Envelope"]) || null;
 
     if (!payment) {
       return sendPaymentRequired(res, paymentRequirements);
     }
+    if (config.requireEnvelope && !envelope) {
+      return sendPaymentRequired(res, paymentRequirements, "envelope_required");
+    }
 
-    const verification = await client.verify(payment, paymentRequirements);
+    const verification = await client.verify(payment, paymentRequirements, envelope);
     if (!verification.isValid) {
       return sendPaymentRequired(res, paymentRequirements, verification.invalidReason);
     }
 
-    const settlement = config.settle === false ? undefined : await client.settle(payment, paymentRequirements);
+    const settlement = config.settle === false ? undefined : await client.settle(payment, paymentRequirements, envelope);
     if (settlement && !settlement.success) {
       return sendPaymentRequired(res, paymentRequirements, settlement.errorReason);
     }

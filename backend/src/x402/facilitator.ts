@@ -6,6 +6,7 @@ import {dispatchNotification} from "../notifications.js";
 import {insertPayment, isVisibleAgent, pushNotification, readStore, RequestHashConflictError, updatePaymentById, type PaymentRecord, type ServiceRecord} from "../store.js";
 import {evaluateAgentPolicy} from "../policies/engine.js";
 import {evaluateAutomationRecipesForOperator} from "../automation/recipes.js";
+import {parseEnvelope, SpendEnvelopeError, usdcToAtomic, verifySpendEnvelope, type VerifiedEnvelope} from "./spend-envelope.js";
 
 type AuthorizeInput = {
   serviceId: string;
@@ -18,6 +19,8 @@ type AuthorizeInput = {
   // at the policy-suggested unit count instead of failing. Money behavior, so
   // it is off unless the caller explicitly asks for it.
   autoRetry?: boolean;
+  // Signed spend envelope (body field or X-Nexora-Envelope header), if sent.
+  envelope?: unknown;
 };
 
 // Thrown when a policy blocks an authorization. Carries the structured
@@ -147,14 +150,37 @@ export async function authorizeX402(input: AuthorizeInput) {
   if (store.payments.some((payment) => payment.requestHash === input.requestHash)) {
     throw new Error("request hash has already been used");
   }
-  const agent = input.agentId
-    ? store.agents.find((item) => isVisibleAgent(item) && item.id === input.agentId)
+  // A spend envelope, when sent, is always fully verified (a bad one is never
+  // ignored). It binds the exact service, recipient, amount, asset, chain and
+  // request hash; the payer signature path below is unchanged.
+  let verifiedEnvelope: VerifiedEnvelope | null = null;
+  if (input.envelope !== undefined && input.envelope !== null && input.envelope !== "") {
+    const settlement = settlementContextForChainId(service.settlementChainId);
+    verifiedEnvelope = await verifySpendEnvelope(parseEnvelope(input.envelope), {
+      serviceId: service.id,
+      recipient: service.publisherAddress,
+      amountAtomic: usdcToAtomic(service.pricePerUnitUsdc * input.units),
+      asset: settlement.usdc,
+      chainId: settlement.chainId,
+      requestHash: input.requestHash
+    });
+    if (input.agentId && input.agentId !== verifiedEnvelope.agent.id) throw new SpendEnvelopeError("agent_mismatch");
+  }
+  const agentId = input.agentId ?? verifiedEnvelope?.agent.id ?? null;
+  const agent = agentId
+    ? store.agents.find((item) => isVisibleAgent(item) && item.id === agentId)
     : store.agents.find((item) => isVisibleAgent(item) && item.operatorAddress.toLowerCase() === input.payer.toLowerCase());
   // An explicit agentId must belong to the payer: a payer may never spend
   // against, or later settle from, another operator's agent.
-  if (input.agentId && agent && agent.operatorAddress.toLowerCase() !== input.payer.toLowerCase()) {
+  if (agentId && agent && agent.operatorAddress.toLowerCase() !== input.payer.toLowerCase()) {
     throw new Error("agentId does not belong to the payer's agent operator wallet");
   }
+  if (!verifiedEnvelope && (service.manifest.requireEnvelope === true || agent?.policy.v2?.requireEnvelope === true)) {
+    throw new SpendEnvelopeError("envelope_required");
+  }
+  const envelopeReceipt = verifiedEnvelope
+    ? {envelopeHash: verifiedEnvelope.envelopeHash, mandateHash: verifiedEnvelope.mandateHash}
+    : {};
   const agentWallet = agentWalletAddressForService(agent, service);
 
   let effectiveUnits = input.units;
@@ -166,6 +192,8 @@ export async function authorizeX402(input: AuthorizeInput) {
   if (
     !policyCheck.allowed
     && input.autoRetry
+    // An envelope signs one exact amount, so it cannot be resized.
+    && !verifiedEnvelope
     && policyCheck.remediation?.retryable
     && (policyCheck.remediation.suggestedMaxUnits ?? 0) >= 1
     && (policyCheck.remediation.suggestedMaxUnits ?? 0) < effectiveUnits
@@ -214,7 +242,8 @@ export async function authorizeX402(input: AuthorizeInput) {
       memo: failedMemo,
       txHash: null,
       createdAt: new Date().toISOString(),
-      settledAt: null
+      settledAt: null,
+      ...envelopeReceipt
     };
     await insertPayment(failedPayment);
     await evaluateAutomationRecipesForOperator(input.payer).catch(() => undefined);
@@ -257,7 +286,8 @@ export async function authorizeX402(input: AuthorizeInput) {
     policyReason: null,
     memo,
     txHash: null,
-    createdAt
+    createdAt,
+    ...envelopeReceipt
   };
 
   // Authoritative replay guard. insertPayment enforces the active-only

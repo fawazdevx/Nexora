@@ -1,7 +1,9 @@
 import {createPublicClient, createWalletClient, encodeFunctionData, http, isAddress, parseAbi, verifyTypedData, type Address, type Hex} from "viem";
 import {privateKeyToAccount} from "viem/accounts";
 import {config} from "../config.js";
-import {insertPayment, pushNotification, readStore, recordRevenue, RequestHashConflictError, updatePaymentById, updateStore} from "../store.js";
+import {insertPayment, pushNotification, readStore, recordRevenue, RequestHashConflictError, updatePaymentById, updateStore, type ServiceRecord} from "../store.js";
+import {evaluateAgentPolicy} from "../policies/engine.js";
+import {facilitatorRequestHash, parseEnvelope, SpendEnvelopeError, verifySpendEnvelope, type VerifiedEnvelope} from "./spend-envelope.js";
 
 const transferWithAuthorizationAbi = parseAbi([
   "function transferWithAuthorization(address from,address to,uint256 value,uint256 validAfter,uint256 validBefore,bytes32 nonce,uint8 v,bytes32 r,bytes32 s)"
@@ -54,6 +56,8 @@ type PaymentRequirements = {
   extra?: {
     name?: string;
     version?: string;
+    // Set by a seller's SDK middleware: payments must carry a spend envelope.
+    requireEnvelope?: boolean;
   };
 };
 
@@ -79,6 +83,8 @@ type PaymentPayload = {
 type FacilitatorInput = {
   paymentPayload: unknown;
   paymentRequirements: unknown;
+  // Signed spend envelope (X-Nexora-Envelope), forwarded by the SDK middleware.
+  envelope?: unknown;
 };
 
 // Advertise one x402 kind per configured self-facilitation network. The
@@ -113,6 +119,15 @@ export function supportedX402() {
 }
 
 export async function verifyFacilitatorPayment(input: FacilitatorInput) {
+  const result = await verifyFacilitatorPaymentWithEnvelope(input, {consumeEnvelope: false});
+  if (!("verifiedEnvelope" in result)) return result;
+  const {verifiedEnvelope: _internal, ...publicResult} = result;
+  return publicResult;
+}
+
+// Verify-only calls check the envelope without consuming its nonce, so the
+// seller's verify-then-settle sequence works; settlement consumes it.
+async function verifyFacilitatorPaymentWithEnvelope(input: FacilitatorInput, options: {consumeEnvelope: boolean}) {
   const parsed = parseFacilitatorInput(input);
   const duplicate = await isRequestSettled(parsed.requestHash);
   if (duplicate) {
@@ -136,8 +151,26 @@ export async function verifyFacilitatorPayment(input: FacilitatorInput) {
     return result;
   }
 
+  // Envelope check: after the unchanged payer-signature check, before any
+  // state change. D5: with an envelope the payment is attributed to the
+  // mandate's agent and that agent's policy is enforced on this path too.
+  let verifiedEnvelope: VerifiedEnvelope | null = null;
+  try {
+    verifiedEnvelope = await verifyFacilitatorEnvelope(parsed, input.envelope, options.consumeEnvelope);
+  } catch (error) {
+    if (!(error instanceof SpendEnvelopeError) && !(error instanceof FacilitatorPolicyBlockedError)) throw error;
+    const result = {
+      isValid: false,
+      invalidReason: error instanceof SpendEnvelopeError ? error.code : error.message,
+      payer: parsed.authorization.from
+    };
+    await recordFacilitatorEvent(parsed, "verify", "failed", {reason: result.invalidReason});
+    return result;
+  }
+
   await recordFacilitatorEvent(parsed, "verify", "success");
   return {
+    verifiedEnvelope,
     isValid: true,
     payer: parsed.authorization.from,
     amount: parsed.authorization.value,
@@ -148,7 +181,7 @@ export async function verifyFacilitatorPayment(input: FacilitatorInput) {
 }
 
 export async function settleFacilitatorPayment(input: FacilitatorInput) {
-  const verification = await verifyFacilitatorPayment(input);
+  const verification = await verifyFacilitatorPaymentWithEnvelope(input, {consumeEnvelope: true});
   if (verification.isValid !== true) {
     return {
       success: false,
@@ -212,7 +245,7 @@ export async function settleFacilitatorPayment(input: FacilitatorInput) {
       asset: parsed.requirements.asset
     };
   }
-  await recordExternalSettlement(parsed, hash);
+  await recordExternalSettlement(parsed, hash, "verifiedEnvelope" in verification ? verification.verifiedEnvelope : null);
 
   return {
     success: true,
@@ -388,8 +421,22 @@ async function isRequestSettled(hash: string) {
     || store.facilitatorEvents.some((event) => event.requestHash === hash && event.kind === "settle" && event.status === "success");
 }
 
-async function recordExternalSettlement(input: ReturnType<typeof parseFacilitatorInput>, txHash: string) {
+async function recordExternalSettlement(
+  input: ReturnType<typeof parseFacilitatorInput>,
+  txHash: string,
+  envelope: VerifiedEnvelope | null
+) {
   const amountUsdc = Number(input.authorization.value) / 1_000_000;
+  // With a verified envelope the payment is the agent's: it counts toward the
+  // agent's limits and carries the envelope and mandate hashes as the receipt.
+  const attribution = envelope
+    ? {
+        agentId: envelope.agent.id,
+        agentWallet: input.authorization.from,
+        envelopeHash: envelope.envelopeHash,
+        mandateHash: envelope.mandateHash
+      }
+    : {agentId: null, agentWallet: null};
 
   // Upsert on request hash: settle the existing payment if one is on file,
   // otherwise record a fresh external settlement.
@@ -399,6 +446,7 @@ async function recordExternalSettlement(input: ReturnType<typeof parseFacilitato
       existing.status = "settled";
       existing.txHash = txHash;
       existing.settledAt = new Date().toISOString();
+      if (envelope) Object.assign(existing, attribution);
       return existing;
     }
   );
@@ -410,8 +458,7 @@ async function recordExternalSettlement(input: ReturnType<typeof parseFacilitato
     serviceId: `external:${input.requestHash}`,
     serviceName: input.requirements.description ?? input.requirements.resource,
     payer: input.authorization.from,
-    agentId: null,
-    agentWallet: null,
+    ...attribution,
     publisherAddress: input.authorization.to,
     amountUsdc,
     grossAmountUsdc: amountUsdc,
@@ -442,6 +489,64 @@ async function recordExternalSettlement(input: ReturnType<typeof parseFacilitato
     // replay conflict as success rather than surfacing an error.
     if (!(error instanceof RequestHashConflictError)) throw error;
   }
+}
+
+class FacilitatorPolicyBlockedError extends Error {
+  constructor(reason: string) {
+    super(`policy_blocked: ${reason}`);
+    this.name = "FacilitatorPolicyBlockedError";
+  }
+}
+
+async function verifyFacilitatorEnvelope(
+  parsed: ReturnType<typeof parseFacilitatorInput>,
+  rawEnvelope: unknown,
+  consumeEnvelope: boolean
+): Promise<VerifiedEnvelope | null> {
+  if (rawEnvelope === undefined || rawEnvelope === null || rawEnvelope === "") {
+    if (parsed.requirements.extra?.requireEnvelope === true) throw new SpendEnvelopeError("envelope_required");
+    return null;
+  }
+  const network = requiredNetwork(parsed.requirements.network);
+  const signed = parseEnvelope(rawEnvelope);
+  const verified = await verifySpendEnvelope(signed, {
+    serviceId: null,
+    recipient: parsed.authorization.to,
+    amountAtomic: BigInt(parsed.authorization.value),
+    asset: parsed.requirements.asset,
+    chainId: network.chainId,
+    requestHash: facilitatorRequestHash(parsed.requirements.resource, parsed.authorization.nonce)
+  }, {consumeNonce: consumeEnvelope});
+
+  // Policy engine for the mandate's agent. There is no Nexora service record
+  // on this path, so the seller and amount stand in for one: the service and
+  // recipient allowlists, caps, spend windows and cooldown all still apply.
+  const store = await readStore();
+  const amountUsdc = Number(parsed.authorization.value) / 1_000_000;
+  const service: ServiceRecord = {
+    id: signed.envelope.serviceId || `external:${parsed.authorization.to.toLowerCase()}`,
+    chainServiceId: null,
+    settlementChainId: network.chainId,
+    publisherAddress: parsed.authorization.to,
+    name: parsed.requirements.description ?? parsed.requirements.resource,
+    endpointHash: "",
+    pricePerUnitUsdc: amountUsdc,
+    manifest: {
+      kind: "generic",
+      version: "1",
+      description: "",
+      inputSchema: [],
+      outputSchema: [],
+      revenueMode: "per_execution",
+      platformFeeBps: 0
+    },
+    active: true,
+    featured: false,
+    createdAt: new Date().toISOString()
+  };
+  const policy = evaluateAgentPolicy({agent: verified.agent, service, units: 1, payments: store.payments});
+  if (!policy.allowed) throw new FacilitatorPolicyBlockedError(policy.remediation?.code ?? "policy_blocked");
+  return verified;
 }
 
 function requiredNetwork(network: string) {

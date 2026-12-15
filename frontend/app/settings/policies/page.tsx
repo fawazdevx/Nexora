@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import {useAccount} from "wagmi";
 import {PolicyForm} from "@/components/PolicyForm";
+import {AgentIdentityPanel} from "@/components/AgentIdentityPanel";
 import {PageHeader} from "@/components/PageHeader";
 import {StatMetric} from "@/components/StatMetric";
 import {AgentAvatar} from "@/components/AgentAvatar";
@@ -283,6 +284,10 @@ export default function PoliciesPage() {
               />
             )}
           </div>
+
+          {selectedAgent && selectedAgent.walletKind !== "external_eoa" ? (
+            <AgentIdentityPanel agentId={selectedAgent.id} operatorAddress={selectedAgent.operatorAddress} />
+          ) : null}
         </section>
       </div>
     </div>

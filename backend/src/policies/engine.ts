@@ -70,7 +70,9 @@ export function normalizePolicyV2(value: unknown): AgentPolicy["v2"] {
     cooldownSeconds: nonNegativeInteger(input.cooldownSeconds),
     expiresAt: typeof input.expiresAt === "string" && input.expiresAt.trim() ? input.expiresAt : null,
     serviceAllowlist: Array.isArray(input.serviceAllowlist) ? uniqueStrings(input.serviceAllowlist) : [],
-    requireOnchainPolicy: Boolean(input.requireOnchainPolicy)
+    requireOnchainPolicy: Boolean(input.requireOnchainPolicy),
+    // Only present when on, so policies saved before envelopes existed are unchanged.
+    ...(input.requireEnvelope === true ? {requireEnvelope: true} : {})
   };
 }
 
