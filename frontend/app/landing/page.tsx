@@ -1,13 +1,11 @@
 import {useEffect, useRef, useState} from "react";
-import {motion, useReducedMotion, useScroll, useSpring} from "framer-motion";
+import {MotionConfig, motion, useReducedMotion, useScroll, useSpring} from "framer-motion";
 import toast from "react-hot-toast";
 import {
   ArrowRight,
   Bot,
-  Braces,
   ChartNoAxesCombined,
   Check,
-  CircleDollarSign,
   Code2,
   Copy,
   FileText,
@@ -22,6 +20,8 @@ import {navigateTo} from "@/lib/router";
 import {usePlatformSnapshot} from "@/hooks/useAppSnapshot";
 import {AgentMesh} from "@/components/AgentMesh";
 import {StatMetric} from "@/components/StatMetric";
+import {PolicyFlowDemo} from "@/components/PolicyFlowDemo";
+import {listServiceContactHref} from "@/lib/data";
 
 function navigate(event: React.MouseEvent<HTMLAnchorElement>, href: string) {
   event.preventDefault();
@@ -82,7 +82,7 @@ const capabilities = [
   },
   {
     title: "x402 API payments",
-    copy: "Publish paid APIs, protect endpoints with the Nexora SDK, and settle per-request USDC payments through the facilitator.",
+    copy: "Protect API endpoints with the Nexora SDK and settle per-request USDC payments through the facilitator.",
     icon: RadioTower
   },
   {
@@ -105,14 +105,6 @@ const userSteps = [
 ];
 
 const ROMAN = ["I", "II", "III", "IV"];
-
-const infra: Array<[string, string, typeof Network]> = [
-  ["Primary network", "Arc Testnet", Network],
-  ["Settlement asset", "USDC", CircleDollarSign],
-  ["Payment protocol", "x402", RadioTower],
-  ["Wallet layer", "Circle agent wallets", WalletCards],
-  ["SDK package", "@nexorafi/x402", Braces]
-];
 
 /** Real Nexora stack — rendered as wordmarks in the marquee (no third-party logo assets are invented). */
 const stack: Array<[string, string]> = [
@@ -153,15 +145,16 @@ const usage: Array<{name: string; price: string; note: string; icon: typeof Netw
     ]
   },
   {
-    name: "Publish & earn",
+    name: "Sell your API",
     price: "You set the price",
     note: "per request, in USDC",
     icon: RadioTower,
     points: [
-      "Price each endpoint in USDC and publish it",
+      "Price each endpoint in USDC",
       "Protect routes with @nexorafi/x402",
       "Nexora takes 2% of settled volume to treasury",
-      "You are the payee — you keep the net"
+      "You are the payee — you keep the net",
+      "Want it listed on Nexora? Contact the team"
     ]
   }
 ];
@@ -242,6 +235,7 @@ export default function LandingPage() {
 
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="relative min-h-screen overflow-hidden bg-[#06070b] text-slate-100">
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_78%_12%,rgba(155,92,246,0.14),transparent_42%),radial-gradient(ellipse_at_12%_48%,rgba(110,231,183,0.055),transparent_38%),linear-gradient(180deg,#090712_0%,#06070b_54%,#06070b_100%)]" />
       <div className="aurora pointer-events-none fixed inset-0 opacity-45" />
@@ -296,7 +290,7 @@ export default function LandingPage() {
               </span>
               Built for Arc USDC workflows
             </div>
-            <h1 className="mt-7 max-w-4xl text-[clamp(2.8rem,5.2vw,4.75rem)] font-semibold leading-[0.98] tracking-[-0.045em] text-white">
+            <h1 className="mt-7 max-w-4xl text-[clamp(2.8rem,5.2vw,4.75rem)] font-semibold leading-[0.98] tracking-[-0.045em] text-white" style={{textWrap: "balance"}}>
               The financial control layer
               <span className="block bg-gradient-to-r from-orchid via-plasma to-mint bg-clip-text text-transparent">for AI agents</span>
               <span className="block text-slate-500">and USDC applications.</span>
@@ -325,7 +319,7 @@ export default function LandingPage() {
               </p>
               <div className="grid gap-3 sm:grid-cols-4">
                 <StatMetric value={settled} prefix="$" decimals={2} label="Settled volume" loading={loading} accent />
-                <StatMetric value={services} label="Published services" loading={loading} />
+                <StatMetric value={services} label="Listed services" loading={loading} />
                 <StatMetric value={agentWallets} label="Agent wallets" loading={loading} />
                 <StatMetric value={policySaves} label="Policies saved" loading={loading} />
               </div>
@@ -338,35 +332,8 @@ export default function LandingPage() {
             animate={{opacity: 1, y: 0}}
             transition={{duration: 0.55, delay: 0.1}}
           >
-            <div className="border-b border-white/[0.08] bg-black/20 p-4">
-              <img
-                src="/nexora-banner.png"
-                alt="Nexora app preview"
-                className="aspect-[16/10] w-full rounded-md border border-white/[0.08] object-cover"
-                loading="eager"
-                decoding="async"
-              />
-            </div>
-            <div className="p-6">
-              <p className="section-kicker flex items-center gap-2">
-                <span className="inline-flex h-1.5 w-1.5 rounded-full bg-mint shadow-[0_0_8px_rgba(110,231,183,0.8)]" />
-                Live infrastructure
-              </p>
-                <h2 className="mt-3 text-3xl font-semibold leading-tight tracking-tight text-white">Agent finance, not another wallet dashboard.</h2>
-              <div className="mt-6 grid gap-3">
-                {infra.map(([label, value, Icon]) => (
-                  <div key={label} className="surface flex items-center justify-between gap-3 px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <Icon size={17} className="text-orchid" />
-                      <span className="text-sm text-slate-400">{label}</span>
-                    </div>
-                    <span className="text-right text-sm font-semibold text-white">{value}</span>
-                  </div>
-                ))}
-              </div>
-              <p className="mt-5 text-sm leading-6 text-slate-500">
-                Swap and Save/Earn are Arc-only today. Arbitrum Sepolia and Base Sepolia are wired for core Nexora contract flows.
-              </p>
+            <div className="p-5 sm:p-6">
+              <PolicyFlowDemo />
             </div>
           </motion.aside>
         </section>
@@ -463,7 +430,8 @@ export default function LandingPage() {
             <Eyebrow>Pricing</Eyebrow>
             <SectionHeading lead="Free to build." dim="Pay for usage, subscribe for scale." />
             <p className="muted-copy mt-5">
-              The app is free on Arc Testnet. Agents pay per call to use paid APIs, publishers keep the revenue minus a 2% platform fee, and optional USDC plans unlock analytics and advanced automation.
+              The app is free on Arc Testnet. Agents pay per call to use paid APIs, API owners keep the revenue minus a 2% platform fee, and optional USDC plans unlock analytics and advanced automation. To list a service on Nexora,{" "}
+              <a href={listServiceContactHref} className="text-orchid transition hover:text-white">contact the team</a>.
             </p>
           </div>
 
@@ -547,7 +515,7 @@ export default function LandingPage() {
             <div className="grid gap-3 md:grid-cols-2">
               {[
                 "Arc Testnet is the primary deployment.",
-                "Swap and Save/Earn currently work only on Arc.",
+                "Swap and Save/Earn run only on Arc; Base Sepolia and Arbitrum Sepolia cover core contract flows.",
                 "Treasury wallet balance is the source of truth for collected USDC.",
                 "Contracts are upgradeable; app env should use proxy addresses.",
                 "Agent policies use caps and allowlists before autonomous spending.",
@@ -576,6 +544,7 @@ export default function LandingPage() {
         </Reveal>
       </main>
     </div>
+    </MotionConfig>
   );
 }
 
