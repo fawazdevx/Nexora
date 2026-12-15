@@ -7,6 +7,7 @@ import {Toaster} from "react-hot-toast";
 import {WagmiProvider} from "wagmi";
 import {supportedChains} from "@/lib/arc";
 import {NotificationsProvider} from "@/components/Notifications";
+import {WalletSessionBridge} from "@/components/WalletSessionBridge";
 
 export function Providers({children}: {children: React.ReactNode}) {
   const [queryClient] = useState(() => new QueryClient());
@@ -33,6 +34,7 @@ export function Providers({children}: {children: React.ReactNode}) {
           })}
         >
           <NotificationsProvider>
+            <WalletSessionBridge />
             {children}
             <Toaster
               position="top-right"
