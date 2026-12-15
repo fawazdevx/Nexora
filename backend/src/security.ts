@@ -70,13 +70,15 @@ export async function verifyAuthSignature(input: {address: string; nonce: string
   }
   nonces.delete(nonce);
 
+  // A session token is only issued for a valid wallet signature over the
+  // nonce, unless NEXORA_ALLOW_UNSIGNED_AUTH=true is set for local development.
   if (input.signature) {
     const {verifyMessage} = await import("viem");
     const valid = await verifyMessage({
       address: address as `0x${string}`,
       message: nonce,
       signature: input.signature as `0x${string}`
-    });
+    }).catch(() => false);
     if (!valid) throw new Error("auth signature is invalid");
   } else if (config.security.requireSignedAuth) {
     throw new Error("auth signature is required");
