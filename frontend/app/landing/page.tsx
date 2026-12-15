@@ -16,7 +16,6 @@ import {
   Network,
   RadioTower,
   ShieldCheck,
-  Store,
   WalletCards
 } from "lucide-react";
 import {navigateTo} from "@/lib/router";
@@ -445,7 +444,6 @@ export default function LandingPage() {
           <div className="panel">
             <Eyebrow>Public surfaces</Eyebrow>
             <div className="mt-6 grid gap-3">
-              <SurfaceLink href="/marketplace" icon={<Store size={18} />} title="Marketplace" copy="Discover and buy paid APIs." />
               <SurfaceLink href="/builders" icon={<Bot size={18} />} title="Builder directory" copy="View builders and published services." />
               <SurfaceLink href="/revenue" icon={<Landmark size={18} />} title="Revenue proof" copy="Separate treasury fees from gross volume." />
             </div>
