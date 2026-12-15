@@ -55,6 +55,7 @@ import {settleFacilitatorPayment, supportedX402, verifyFacilitatorPayment} from 
 import {isMeridianNetwork, normalizeMeridianNetwork, reconcilePendingMeridianAccounting, settleGuardedMeridianPayment, supportedMeridianKinds, verifyMeridianPayment} from "./x402/meridian-facilitator.js";
 import {buildSettlementRequirements, settlementConfigured, settlementNetwork, verifySettlementTx} from "./x402/settlement.js";
 import {evaluateAgentPolicy} from "./policies/engine.js";
+import {agentIdentityStatus, buildMandateTypedData, buildRegistrationTypedData, registerAgentKey, revokeAgentKey, revokeMandate, SpendEnvelopeError, submitMandate} from "./x402/spend-envelope.js";
 import {readBotChainReadiness} from "./botchain/readiness.js";
 import {createVComputePaymentQuote} from "./botchain/vcompute.js";
 import type {AgentApprovalRequestRecord, EscrowRecord, IndexedChainEventRecord, PaymentRecord, RevenueRecord, SubscriptionRecord} from "./store.js";
@@ -130,7 +131,10 @@ export async function handleAppRequest(req: AppRequest): Promise<AppResponse> {
 
     if (req.method === "POST" && (path === "/x402/verify" || path === "/api/x402/verify")) {
       const verifyNetwork = ((body.paymentRequirements as {network?: unknown} | undefined)?.network);
+      const verifyEnvelope = body.envelope ?? header(req, "x-nexora-envelope");
       if (isMeridianNetwork(verifyNetwork)) {
+        const unsupported = meridianEnvelopeUnsupported(verifyEnvelope, body.paymentRequirements);
+        if (unsupported) return ok(unsupported);
         return ok(verifyMeridianPayment({
           paymentPayload: (body.paymentPayload ?? body.payment) as Parameters<typeof verifyMeridianPayment>[0]["paymentPayload"],
           paymentRequirements: body.paymentRequirements as Parameters<typeof verifyMeridianPayment>[0]["paymentRequirements"]
@@ -138,7 +142,8 @@ export async function handleAppRequest(req: AppRequest): Promise<AppResponse> {
       }
       return ok(await verifyFacilitatorPayment({
         paymentPayload: body.paymentPayload ?? body.payment,
-        paymentRequirements: body.paymentRequirements
+        paymentRequirements: body.paymentRequirements,
+        envelope: verifyEnvelope
       }));
     }
 
@@ -153,7 +158,10 @@ export async function handleAppRequest(req: AppRequest): Promise<AppResponse> {
       // BotChain (and other Permit2 networks) settle through Meridian's hosted
       // facilitator, not Nexora's self-submitted Arc path. Route by network.
       const settleNetwork = (paymentRequirements as {network?: unknown} | undefined)?.network;
+      const settleEnvelope = body.envelope ?? header(req, "x-nexora-envelope");
       if (isMeridianNetwork(settleNetwork)) {
+        const unsupported = meridianEnvelopeUnsupported(settleEnvelope, paymentRequirements);
+        if (unsupported) return ok({success: false, errorReason: unsupported.invalidReason});
         return ok(await settleGuardedMeridianPayment({
           paymentPayload: paymentPayload as Parameters<typeof settleGuardedMeridianPayment>[0]["paymentPayload"],
           paymentRequirements: paymentRequirements as Parameters<typeof settleGuardedMeridianPayment>[0]["paymentRequirements"]
@@ -161,7 +169,8 @@ export async function handleAppRequest(req: AppRequest): Promise<AppResponse> {
       }
       return ok(await settleFacilitatorPayment({
         paymentPayload,
-        paymentRequirements
+        paymentRequirements,
+        envelope: settleEnvelope
       }));
     }
 
@@ -385,6 +394,64 @@ export async function handleAppRequest(req: AppRequest): Promise<AppResponse> {
         policyV2: optionalPolicyV2(body.policyV2),
         txHash: optionalTxHash(body.txHash)
       }));
+    }
+
+    // Agent identity and mandates (docs/agent-identity-and-spend-envelopes.md).
+    // Every route acts for the agent's operator and needs their signed session,
+    // even when the local-development unsigned-auth opt-out is on.
+    const identityRoute = path.match(/^\/api\/agents\/([^/]+)\/(identity|keys|keys\/typed-data|keys\/(0x[0-9a-fA-F]{40})|mandate|mandate\/typed-data|mandate\/revoke)$/);
+    if (identityRoute) {
+      const agentId = decodeURIComponent(identityRoute[1]);
+      const action = identityRoute[3] ? "keys/:agentKey" : identityRoute[2];
+      const operatorAddress = requiredAddress(
+        req.method === "GET" ? url.searchParams.get("operatorAddress") : body.operatorAddress,
+        "operatorAddress"
+      );
+      assertAuthenticatedTokenAddress(auth, operatorAddress, "operatorAddress");
+
+      if (req.method === "GET" && action === "identity") {
+        return ok(await agentIdentityStatus({agentId, operatorAddress}));
+      }
+      if (req.method === "GET" && action === "keys/typed-data") {
+        await agentIdentityStatus({agentId, operatorAddress});
+        return ok(buildRegistrationTypedData({
+          agentId,
+          agentKey: requiredAddress(url.searchParams.get("agentKey"), "agentKey")
+        }));
+      }
+      if (req.method === "POST" && action === "keys") {
+        return response(201, await registerAgentKey({
+          agentId,
+          operatorAddress,
+          message: body.message,
+          signature: requiredLimitedString(body.signature, "signature", 200)
+        }));
+      }
+      if (req.method === "DELETE" && action === "keys/:agentKey") {
+        return ok(await revokeAgentKey({agentId, operatorAddress, agentKey: identityRoute[3]}));
+      }
+      if (req.method === "GET" && action === "mandate/typed-data") {
+        const chainIds = url.searchParams.get("chainIds");
+        const validUntil = url.searchParams.get("validUntil");
+        return ok(await buildMandateTypedData({
+          agentId,
+          operatorAddress,
+          agentKey: requiredAddress(url.searchParams.get("agentKey"), "agentKey"),
+          chainIds: chainIds ? chainIds.split(",").map((item) => requiredChainId(Number(item.trim()))) : undefined,
+          validUntil: validUntil ? requiredPositiveInteger(Number(validUntil), "validUntil", Number.MAX_SAFE_INTEGER) : undefined
+        }));
+      }
+      if (req.method === "POST" && action === "mandate") {
+        return response(201, await submitMandate({
+          agentId,
+          operatorAddress,
+          message: body.message,
+          signature: requiredLimitedString(body.signature, "signature", 200)
+        }));
+      }
+      if (req.method === "POST" && action === "mandate/revoke") {
+        return ok(await revokeMandate({agentId, operatorAddress}));
+      }
     }
 
     if (req.method === "POST" && path === "/api/policies/simulate") {
@@ -865,7 +932,8 @@ export async function handleAppRequest(req: AppRequest): Promise<AppResponse> {
         units: requiredPositiveInteger(body.units, "units", 1_000),
         agentId: optionalLimitedString(body.agentId, "agentId", 120),
         privacyScope: optionalMemoPrivacyScope(body.privacyScope),
-        autoRetry: body.autoRetry === true
+        autoRetry: body.autoRetry === true,
+        envelope: body.envelope ?? header(req, "x-nexora-envelope")
       }));
     }
 
@@ -1125,6 +1193,9 @@ export async function handleAppRequest(req: AppRequest): Promise<AppResponse> {
         remediation: error.remediation ?? null
       });
     }
+    if (error instanceof SpendEnvelopeError) {
+      return response(error.status, {error: error.message, code: error.code});
+    }
     return response(statusFromError(error), {error: storageFriendlyError(error)});
   }
 }
@@ -1133,11 +1204,19 @@ export function corsHeaders(origin?: string) {
   return {
     ...securityHeaders(),
     "access-control-allow-origin": corsOrigin(origin),
-    "access-control-allow-methods": "GET,POST,PATCH,HEAD,OPTIONS",
-    "access-control-allow-headers": "content-type,authorization,payment-signature,x-payment,x-accept-payment,x402-version,x-admin-secret,x-webhook-secret,x-indexer-secret,x-telegram-bot-api-secret-token",
+    "access-control-allow-methods": "GET,POST,PATCH,DELETE,HEAD,OPTIONS",
+    "access-control-allow-headers": "content-type,authorization,payment-signature,x-payment,x-nexora-envelope,x-accept-payment,x402-version,x-admin-secret,x-webhook-secret,x-indexer-secret,x-telegram-bot-api-secret-token",
     "access-control-expose-headers": "payment-required,payment-response,x-accept-payment,x-payment-response,x402-version,content-disposition",
     "vary": "Origin"
   };
+}
+
+// BotChain/Meridian (Permit2) payments do not support spend envelopes yet. A
+// sent or required envelope is refused rather than silently ignored.
+function meridianEnvelopeUnsupported(envelope: unknown, requirements: unknown) {
+  const required = (requirements as {extra?: {requireEnvelope?: unknown}} | undefined)?.extra?.requireEnvelope === true;
+  if ((envelope === undefined || envelope === null || envelope === "") && !required) return null;
+  return {isValid: false, invalidReason: "envelope_unsupported_network"};
 }
 
 function ok(body: unknown) {
@@ -1292,7 +1371,8 @@ function optionalPolicyV2(value: unknown) {
     cooldownSeconds: optionalPositiveInteger(record.cooldownSeconds, "cooldownSeconds", 30 * 24 * 60 * 60),
     expiresAt: optionalIsoDate(record.expiresAt, "expiresAt"),
     serviceAllowlist: limitedStringArray(record.serviceAllowlist, "serviceAllowlist", 50, 160),
-    requireOnchainPolicy: Boolean(record.requireOnchainPolicy)
+    requireOnchainPolicy: Boolean(record.requireOnchainPolicy),
+    ...(record.requireEnvelope === true ? {requireEnvelope: true} : {})
   };
 }
 

@@ -124,3 +124,16 @@ create table if not exists reputation_events (
   created_at timestamptz not null default now()
 );
 
+
+-- Consumed spend-envelope nonces (docs/agent-identity-and-spend-envelopes.md).
+-- The primary key is the replay guard. Rows can be deleted after expires_at + 1 day.
+create table if not exists spend_envelope_nonces (
+  agent_key text not null,
+  nonce text not null,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now(),
+  primary key (agent_key, nonce)
+);
+
+create index if not exists spend_envelope_nonces_expires
+  on spend_envelope_nonces (expires_at);

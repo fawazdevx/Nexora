@@ -129,8 +129,10 @@ export type AppSnapshot = {
         expiresAt: string | null;
         serviceAllowlist: string[];
         requireOnchainPolicy: boolean;
+        requireEnvelope?: boolean;
       };
     };
+    mandateVersion?: number;
   }>;
   services: Array<{
     id: string;
@@ -190,6 +192,8 @@ export type AppSnapshot = {
     requestHash: string;
     status: string;
     policyReason?: string | null;
+    envelopeHash?: string | null;
+    mandateHash?: string | null;
     memo?: {
       protocol: "nexora.memo";
       version: "1.0";
