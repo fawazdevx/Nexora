@@ -526,6 +526,8 @@ export type IndexedChainEventRecord = {
     | "saveEarnVault"
     | "yieldRouter"
     | "policyRegistry"
+    // Legacy Nexora Perps V2 keys. Nothing indexes them any more; they stay in
+    // the type only so stores written before the removal still load.
     | "perpsV2Settlement"
     | "perpsV2Clearinghouse";
   event: string;

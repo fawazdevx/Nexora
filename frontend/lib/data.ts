@@ -1,6 +1,5 @@
 import {
   ArrowRightLeft,
-  Activity,
   Bell,
   BookOpen,
   Bot,
@@ -45,7 +44,6 @@ export const navGroups: NavGroup[] = [
     label: "Earn & Trade",
     items: [
       {href: "/earn", label: "Save / Earn", icon: Zap, description: "Route USDC into Arc strategies"},
-      {href: "/perps", label: "Perps", icon: Activity, description: "Signed orders with onchain Arc settlement"},
       {href: "/swap", label: "Swap", icon: ArrowRightLeft, description: "Compare Arc liquidity routes"},
       {href: "/gateway", label: "Gateway", icon: Network, description: "Unified USDC balance"},
       {href: "/revenue", label: "Revenue", icon: Landmark, description: "Treasury fees vs gross volume"}
