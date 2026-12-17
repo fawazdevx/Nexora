@@ -116,6 +116,83 @@ export type SpendEnvelopeNonceRecord = {
   createdAt: string;
 };
 
+export type ExtendedPerpsNetwork = "testnet" | "mainnet";
+export type ExtendedPerpsOrderType = "LIMIT" | "MARKET";
+
+// Per-agent trading policy for Extended (docs/perps-agent-trading.md). Holds
+// limits and non-secret account metadata only; Stark keys and Extended API
+// keys live in the operator's signer (sdk/perps-signer), never in Nexora.
+export type ExtendedPerpsPolicyRecord = {
+  agentId: string;
+  operatorAddress: string;
+  network: ExtendedPerpsNetwork;
+  status: "active" | "paused";
+  allowedMarkets: string[];
+  allowedOrderTypes: ExtendedPerpsOrderType[];
+  maxOrderNotionalUsd: number;
+  dailyNotionalLimitUsd: number;
+  maxLeverage: number;
+  // Orders at or below this notional are approved automatically; 0 means the
+  // operator approves every order.
+  autoApproveUpToUsd: number;
+  subAccountLabel: string | null;
+  accountIndex: number | null;
+  notes: string | null;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ExtendedPerpsOrder = {
+  market: string;
+  side: "BUY" | "SELL";
+  type: ExtendedPerpsOrderType;
+  qty: string;
+  price: string;
+  leverage: number;
+  reduceOnly: boolean;
+  postOnly: boolean;
+  timeInForce: "GTT" | "IOC" | "FOK";
+  clientOrderId: string;
+};
+
+export type ExtendedPerpsOrderStatus =
+  | "pending_approval"
+  | "approved"
+  | "blocked"
+  | "rejected"
+  | "token_issued"
+  | "submitted"
+  | "failed";
+
+export type ExtendedPerpsReason = {code: string; message: string};
+
+export type ExtendedPerpsOrderRecord = {
+  id: string;
+  agentId: string;
+  operatorAddress: string;
+  network: ExtendedPerpsNetwork;
+  accountIndex: number | null;
+  policyVersion: number;
+  order: ExtendedPerpsOrder;
+  orderHash: string;
+  notionalUsd: number;
+  status: ExtendedPerpsOrderStatus;
+  reasons: ExtendedPerpsReason[];
+  requestedBy: "operator" | "agent";
+  agentKey: string | null;
+  createdAt: string;
+  approvalExpiresAt: string | null;
+  decidedAt: string | null;
+  decidedBy: string | null;
+  tokenId: string | null;
+  tokenIssuedAt: string | null;
+  tokenExpiresAt: string | null;
+  externalOrderId: string | null;
+  signerError: string | null;
+  reportedAt: string | null;
+};
+
 export type ServiceRecord = {
   id: string;
   chainServiceId: number | null;
@@ -651,6 +728,8 @@ export type StoreShape = {
   agentMandates: AgentMandateRecord[];
   // File mode only; in database mode nonces live in spend_envelope_nonces.
   spendEnvelopeNonces: SpendEnvelopeNonceRecord[];
+  extendedPerpsPolicies: ExtendedPerpsPolicyRecord[];
+  extendedPerpsOrders: ExtendedPerpsOrderRecord[];
 };
 
 const CANONICAL_MARKETPLACE_ENDPOINTS = new Set<string>(
@@ -2075,7 +2154,9 @@ function emptyStore(): StoreShape {
     approvalRequests: [],
     agentCredentials: [],
     agentMandates: [],
-    spendEnvelopeNonces: []
+    spendEnvelopeNonces: [],
+    extendedPerpsPolicies: [],
+    extendedPerpsOrders: []
   };
 }
 
@@ -2098,6 +2179,8 @@ function normalizeStore(value: unknown): StoreShape {
   store.agentCredentials = Array.isArray(store.agentCredentials) ? store.agentCredentials : [];
   store.agentMandates = Array.isArray(store.agentMandates) ? store.agentMandates : [];
   store.spendEnvelopeNonces = Array.isArray(store.spendEnvelopeNonces) ? store.spendEnvelopeNonces : [];
+  store.extendedPerpsPolicies = Array.isArray(store.extendedPerpsPolicies) ? store.extendedPerpsPolicies : [];
+  store.extendedPerpsOrders = Array.isArray(store.extendedPerpsOrders) ? store.extendedPerpsOrders : [];
   store.automationRecipes = Array.isArray(store.automationRecipes) ? store.automationRecipes.map(normalizeAutomationRecipe) : [];
   store.automationRuns = Array.isArray(store.automationRuns) ? store.automationRuns.map(normalizeAutomationRun) : [];
   store.earnOptimizerRuns = Array.isArray(store.earnOptimizerRuns)
