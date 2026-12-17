@@ -20,6 +20,7 @@ import IdentityPage from "@/app/identity/page";
 import ReputationPage from "@/app/reputation/page";
 import NotificationsSettingsPage from "@/app/settings/notifications/page";
 import PoliciesPage from "@/app/settings/policies/page";
+import PerpsPage from "@/app/perps/page";
 import MaintenancePage from "@/app/maintenance/page";
 import {currentPath, NAVIGATE_EVENT, readNavigationPath} from "@/lib/router";
 
@@ -45,6 +46,7 @@ const routes: Record<string, React.ComponentType> = {
   "/reputation": ReputationPage,
   "/settings/notifications": NotificationsSettingsPage,
   "/settings/policies": PoliciesPage,
+  "/perps": PerpsPage,
   "/maintenance": MaintenancePage
 };
 
@@ -65,6 +67,11 @@ export default function App() {
     if (pathname === "/app") {
       window.history.replaceState({}, "", "/home");
       setPathname("/home");
+    }
+    // Old perps paths land on the agent-first Extended control page.
+    if (pathname === "/perps/risk" || pathname === "/perps/v2") {
+      window.history.replaceState({}, "", "/perps");
+      setPathname("/perps");
     }
   }, [pathname]);
 

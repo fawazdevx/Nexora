@@ -10,6 +10,7 @@ import {
   Home,
   KeyRound,
   Landmark,
+  LineChart,
   Network,
   PlayCircle,
   RadioTower,
@@ -44,6 +45,7 @@ export const navGroups: NavGroup[] = [
     items: [
       {href: "/earn", label: "Save / Earn", icon: Zap, description: "Route USDC into Arc strategies"},
       {href: "/swap", label: "Swap", icon: ArrowRightLeft, description: "Compare Arc liquidity routes"},
+      {href: "/perps", label: "Agent perps", icon: LineChart, description: "Agent perps: policy-controlled trading on Extended"},
       {href: "/gateway", label: "Gateway", icon: Network, description: "Unified USDC balance"},
       {href: "/revenue", label: "Revenue", icon: Landmark, description: "Treasury fees vs gross volume"}
     ]

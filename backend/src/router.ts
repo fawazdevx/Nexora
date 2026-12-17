@@ -55,6 +55,7 @@ import {settleFacilitatorPayment, supportedX402, verifyFacilitatorPayment} from 
 import {isMeridianNetwork, normalizeMeridianNetwork, reconcilePendingMeridianAccounting, settleGuardedMeridianPayment, supportedMeridianKinds, verifyMeridianPayment} from "./x402/meridian-facilitator.js";
 import {buildSettlementRequirements, settlementConfigured, settlementNetwork, verifySettlementTx} from "./x402/settlement.js";
 import {evaluateAgentPolicy} from "./policies/engine.js";
+import {handleExtendedPerpsRoute} from "./perps/extended/routes.js";
 import {agentIdentityStatus, buildMandateTypedData, buildRegistrationTypedData, registerAgentKey, revokeAgentKey, revokeMandate, SpendEnvelopeError, submitMandate} from "./x402/spend-envelope.js";
 import {readBotChainReadiness} from "./botchain/readiness.js";
 import {createVComputePaymentQuote} from "./botchain/vcompute.js";
@@ -394,6 +395,19 @@ export async function handleAppRequest(req: AppRequest): Promise<AppResponse> {
         policyV2: optionalPolicyV2(body.policyV2),
         txHash: optionalTxHash(body.txHash)
       }));
+    }
+
+    // Agent trading on Extended (docs/perps-agent-trading.md).
+    if (path === "/api/perps/config" || path === "/api/perps/agents" || path === "/api/perps/signer/report" || /^\/api\/agents\/[^/]+\/perps(\/|$)/.test(path)) {
+      const perps = await handleExtendedPerpsRoute({
+        method: req.method,
+        path,
+        url,
+        body: body as Record<string, unknown>,
+        auth,
+        header: (name) => header(req, name)
+      });
+      if (perps) return response(perps.status, perps.body);
     }
 
     // Agent identity and mandates (docs/agent-identity-and-spend-envelopes.md).
@@ -1205,7 +1219,7 @@ export function corsHeaders(origin?: string) {
     ...securityHeaders(),
     "access-control-allow-origin": corsOrigin(origin),
     "access-control-allow-methods": "GET,POST,PATCH,DELETE,HEAD,OPTIONS",
-    "access-control-allow-headers": "content-type,authorization,payment-signature,x-payment,x-nexora-envelope,x-accept-payment,x402-version,x-admin-secret,x-webhook-secret,x-indexer-secret,x-telegram-bot-api-secret-token",
+    "access-control-allow-headers": "content-type,authorization,payment-signature,x-payment,x-nexora-envelope,x-nexora-agent-auth,x-nexora-signer-signature,x-accept-payment,x402-version,x-admin-secret,x-webhook-secret,x-indexer-secret,x-telegram-bot-api-secret-token",
     "access-control-expose-headers": "payment-required,payment-response,x-accept-payment,x-payment-response,x402-version,content-disposition",
     "vary": "Origin"
   };

@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nexora-perps-signer"
+version = "0.1.0"
+description = "Executes Nexora-approved agent orders on Extended. Holds the trading keys; Nexora never does."
+requires-python = ">=3.9"
+dependencies = []
+
+[project.optional-dependencies]
+extended = ["x10-python-trading-starknet"]
+
+[tool.setuptools]
+packages = ["nexora_perps_signer"]

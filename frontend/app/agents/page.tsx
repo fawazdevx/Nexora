@@ -14,6 +14,7 @@ import {timeAgo} from "@/lib/time";
 import {useAppSnapshot} from "@/hooks/useAppSnapshot";
 import {navigateTo} from "@/lib/router";
 import {PlanSubscriptionCard} from "@/components/PlanSubscriptionCard";
+import {AgentPerpsSummary, useAgentPerpsSummary} from "@/components/AgentPerpsSummary";
 import {userFacingPaymentError} from "@/lib/user-errors";
 import {fundAgentWalletUsdc, readAgentChainBalances} from "@/lib/contracts";
 
@@ -43,6 +44,7 @@ export default function AgentsPage() {
   const [creating, setCreating] = useState(false);
   const snapshot = useAppSnapshot();
   const agents = (snapshot.data?.agents ?? []).filter((agent) => agent.walletKind !== "external_eoa");
+  const perps = useAgentPerpsSummary(address);
   const existingReadyWallet = agents.find((agent) => agent.operatorAddress.toLowerCase() === address?.toLowerCase() && agent.address);
 
   const readyCount = agents.filter((agent) => Boolean(agent.address) || agent.circleWalletStatus === "ready").length;
@@ -129,7 +131,19 @@ export default function AgentsPage() {
       ) : agents.length > 0 ? (
         <div className="grid gap-4 lg:grid-cols-3">
           {agents.map((agent) => (
-            <AgentCard key={agent.id} agent={agent} />
+            <AgentCard
+              key={agent.id}
+              agent={agent}
+              perps={address && agent.operatorAddress.toLowerCase() === address.toLowerCase() ? (
+                <AgentPerpsSummary
+                  agentId={agent.id}
+                  row={perps.rows?.[agent.id]}
+                  loaded={perps.rows !== null}
+                  loading={perps.loading}
+                  onLoad={() => void perps.load()}
+                />
+              ) : null}
+            />
           ))}
         </div>
       ) : !isConnected ? (
@@ -155,7 +169,7 @@ export default function AgentsPage() {
   );
 }
 
-function AgentCard({agent}: {agent: Agent}) {
+function AgentCard({agent, perps}: {agent: Agent; perps?: React.ReactNode}) {
   const chainWallets = agent.chainWallets?.length
     ? agent.chainWallets
     : [{
@@ -267,6 +281,8 @@ function AgentCard({agent}: {agent: Agent}) {
         <AllowlistGroup label="Contracts" items={contracts} />
         <AllowlistGroup label="Recipients" items={recipients} />
       </div>
+
+      {perps}
 
       {hasAddress ? <AgentFundingControls agent={agent} /> : null}
 
