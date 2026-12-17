@@ -102,6 +102,24 @@ jobs:
       - name: Build SDK and run tests
         run: npm test --prefix sdk/x402
 
+  perps-signer:
+    name: Perps signer tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Run perps signer tests
+        working-directory: sdk/perps-signer
+        run: python3 -m unittest discover -s tests
+
   check:
     name: Foundry project
     runs-on: ubuntu-latest
