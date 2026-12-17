@@ -96,6 +96,7 @@ flowchart LR
 | Spending policies | Paid API marketplace | Arc stablecoin swaps | Structured memos |
 | Approval queues | SDK and middleware | Circle Gateway views | Notifications |
 | Risk simulation | Escrow workflows | Revenue accounting | Event indexing |
+| Signed spend envelopes | Agent perps on Extended | | |
 
 </div>
 
@@ -109,9 +110,14 @@ settlement modes   eoa_memo · sca_direct
 primary network    Arc Testnet
 identity           operator ownership · optional Arc name
 authentication     wallet nonce signature · authenticated session
+agent keys         operator-registered agent key · operator-signed mandate
 ```
 
 Nexora authorizes signing through Circle’s Developer-Controlled Wallet APIs. It stores Circle wallet identifiers and public addresses, not agent private keys.
+
+Wallet signatures are required by default. Only `NEXORA_ALLOW_UNSIGNED_AUTH=true` relaxes this for local development, and never for payment authorization, settlement for an agent, agent identity, or perps routes. Authorizing or settling a payment for an agent requires its operator's signed session.
+
+**Signed spend envelopes (opt-in).** The operator registers an agent's own signing key (its address only) and signs an EIP-712 mandate that mirrors the agent's policy. The agent then signs each payment as a `SpendEnvelope` sent in `X-Nexora-Envelope`, so a receipt proves which agent paid and under which mandate. Enable per service or per policy with `requireEnvelope`. See [`docs/agent-identity-and-spend-envelopes.md`](docs/agent-identity-and-spend-envelopes.md).
 
 ### 2. Policy engine and approval workflow
 
@@ -131,6 +137,10 @@ Operators can configure:
 The policy simulator explains which checks pass, which rule blocks a request, and what the operator can change.
 
 Nexora serializes policy-sensitive payment sections per agent. PostgreSQL deployments use agent-scoped advisory locks and payment-intent row locks to reduce concurrent overspending.
+
+### Agent perps on Extended
+
+Operators let agents trade perpetuals on [Extended](https://docs.extended.exchange/) from `/perps`: a per-agent policy (markets, order types, per-order and daily notional, leverage, auto-approve threshold, pause), a risk check on every order, an approval queue, and one-time signer tokens. The operator's own signer ([`sdk/perps-signer`](sdk/perps-signer/README.md)) holds the Stark and API keys and places approved orders; Nexora never sees them. Testnet first: mainnet stays off unless `NEXORA_PERPS_MAINNET_ENABLED=true`. See [`docs/perps-agent-trading.md`](docs/perps-agent-trading.md).
 
 ### 3. Policy controls for Circle Agent Stack and Marketplace payments
 
@@ -508,6 +518,7 @@ Nexora/
 ├─ frontend/      React 19, Vite 7, wagmi, Viem and RainbowKit console
 ├─ contracts/     Foundry contracts, upgradeable proxies, tests and scripts
 ├─ sdk/x402/      Published @nexorafi/x402 package
+├─ sdk/perps-signer/  Operator-run Python signer for agent orders on Extended
 └─ docs/          Application, payment, game and provider integration notes
 ```
 
@@ -606,13 +617,17 @@ npm run typecheck --prefix sdk/x402
 npm test --prefix sdk/x402
 cd sdk/x402 && npm pack --dry-run
 cd ../../contracts && forge test -vvv
+cd ../sdk/perps-signer && python3 -m unittest discover -s tests
 ```
 
-GitHub Actions runs the backend tests and typecheck, frontend typecheck and production build, SDK tests and typecheck, and Foundry checks on pushes and pull requests.
+GitHub Actions runs the backend tests and typecheck, frontend typecheck and production build, SDK tests and typecheck, perps signer tests, and Foundry checks on pushes and pull requests.
 
 The tests cover:
 
 - Authorization and request replay
+- Operator binding for agent payments and signed-auth defaults
+- Spend envelope tampering, replay, revocation and shared test vectors
+- Perps policy checks, approvals, signer tokens and shared test vectors
 - Duplicate settlement
 - Concurrent policy reservations
 - Publisher isolation
@@ -642,8 +657,11 @@ The tests cover:
 
 ### Application controls
 
-- Wallet nonce authentication
+- Wallet nonce authentication (signed by default)
 - HMAC-authenticated sessions
+- Operator-bound agent payment authorization and settlement
+- Opt-in agent-signed spend envelopes under operator mandates
+- Perps orders gated by policy, approval and one-time signer tokens
 - Request body and input limits
 - EVM address and transaction validation
 - SSRF-resistant service URL validation
@@ -664,6 +682,10 @@ Report suspected vulnerabilities privately to the repository owner. Do not publi
 | [`docs/application-payments.md`](docs/application-payments.md) | SaaS, marketplace, subscription, escrow and treasury architecture |
 | [`docs/game-payments.md`](docs/game-payments.md) | Game purchases, prize systems and entitlements |
 | [`docs/circle-gateway-sellers.md`](docs/circle-gateway-sellers.md) | Circle Gateway seller services and verification |
+| [`docs/agent-identity-and-spend-envelopes.md`](docs/agent-identity-and-spend-envelopes.md) | Agent keys, operator mandates and signed spend envelopes |
+| [`docs/perps-agent-trading.md`](docs/perps-agent-trading.md) | Agent trading on Extended: policy, approvals, signer tokens |
+| [`docs/perps-agent-funding.md`](docs/perps-agent-funding.md) | Research: funding an agent's Extended account (not implemented) |
+| [`sdk/perps-signer/README.md`](sdk/perps-signer/README.md) | Running the operator's perps signer |
 | [`contracts/`](contracts/) | Solidity contracts and Foundry tests |
 
 ---
