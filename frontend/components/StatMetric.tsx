@@ -54,28 +54,28 @@ export function StatMetric({
 
   if (variant === "panel") {
     return (
-      <div className="group rounded-lg border border-white/[0.08] bg-white/[0.02] px-4 py-3 transition-colors duration-200 hover:border-white/[0.14] hover:bg-white/[0.035]">
+      <div className="min-w-0 rounded-lg border border-white/[0.08] bg-white/[0.02] px-4 py-3.5" aria-busy={loading || undefined}>
         <div className="flex items-center justify-between gap-2">
-          <p className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-slate-500">{label}</p>
-          {Icon ? <Icon size={15} className={accent ? "text-mint" : "text-orchid"} /> : null}
+          <p className="stat-label">{label}</p>
+          {Icon ? <Icon size={15} aria-hidden="true" className={`shrink-0 ${accent ? "text-mint" : "text-slate-500"}`} /> : null}
         </div>
         {loading ? (
-          <div className="shimmer mt-2 h-6 w-16 rounded-md" />
+          <div className="shimmer mt-2 h-8 w-16 rounded-md" />
         ) : (
-          <motion.p className={`mt-2 font-mono text-xl font-medium tabular-nums tracking-tight ${accent ? "text-mint" : "text-white"}`}>{display}</motion.p>
+          <motion.p className={`stat-value mt-1.5 truncate ${accent ? "text-mint" : ""}`}>{display}</motion.p>
         )}
       </div>
     );
   }
 
   return (
-    <div className="rounded-lg border border-white/[0.08] bg-white/[0.02] px-4 py-3">
+    <div className="min-w-0 rounded-lg border border-white/[0.08] bg-white/[0.02] px-4 py-3.5" aria-busy={loading || undefined}>
       {loading ? (
         <div className={`shimmer rounded-md ${size === "xl" ? "h-10 w-32" : size === "lg" ? "h-8 w-24" : "h-7 w-20"}`} />
       ) : (
-        <motion.p className={`${SIZE_CLASS[size]} font-mono font-medium tabular-nums tracking-tight ${accent ? "text-mint" : "text-white"}`}>{display}</motion.p>
+        <motion.p className={`${SIZE_CLASS[size]} truncate font-mono font-medium tabular-nums tracking-tight ${accent ? "text-mint" : "text-white"}`}>{display}</motion.p>
       )}
-      <p className="mt-2 font-mono text-xs uppercase tracking-[0.1em] text-slate-500">{label}</p>
+      <p className="stat-label mt-1.5">{label}</p>
     </div>
   );
 }
