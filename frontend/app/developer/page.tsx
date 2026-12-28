@@ -157,7 +157,7 @@ export default function DeveloperDashboardPage() {
         <span className="text-xs text-slate-500">Showing {rangeDays ? `last ${rangeDays} days` : "all time"}</span>
       </div>
 
-	      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+	      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
 	        <StatMetric variant="panel" icon={Store} label="Services" value={services.length} loading={loading} />
 	        <StatMetric variant="panel" icon={Activity} label="Executions" value={settled.length} loading={loading} />
 	        <StatMetric variant="panel" icon={CircleDollarSign} label="Gross USDC" value={gross} prefix="$" decimals={2} loading={loading} />
@@ -233,7 +233,7 @@ export default function DeveloperDashboardPage() {
           )}
 
           <div className="mt-5">
-            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <div className="flex items-center justify-between text-[13px] font-medium text-slate-400">
               <span>Revenue split</span>
               <span className="text-slate-400">fee ~{feePct.toFixed(1)}%</span>
             </div>

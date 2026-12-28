@@ -76,7 +76,7 @@ export default function AgentMemoryPage() {
         description="Review structured x402 memos, budget buckets, purchase intent, and policy outcomes for your agent wallets."
       />
 
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatMetric variant="landing" value={data?.summary.totalSpentUsdc ?? 0} prefix="$" decimals={2} label="Memo-aware spend" loading={memory.isLoading} icon={CircleDollarSign} accent />
         <StatMetric variant="landing" value={data?.summary.memoBackedPayments ?? 0} label="Memo-backed payments" loading={memory.isLoading} icon={ReceiptText} />
         <StatMetric variant="landing" value={data?.summary.uniqueServices ?? 0} label="Services used" loading={memory.isLoading} icon={DatabaseZap} />

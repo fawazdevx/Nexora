@@ -16,6 +16,7 @@ import {SettlementPanel} from "@/components/SettlementPanel";
 import {enabledX402SignNetworks, x402SignNetwork, type X402SignNetwork} from "@/lib/x402-networks";
 import {readAgentChainBalances} from "@/lib/contracts";
 import {userFacingPaymentError} from "@/lib/user-errors";
+import {ConnectWalletGate} from "@/components/ConnectWalletGate";
 
 type Analytics = {
   summary: {
@@ -503,7 +504,7 @@ export default function X402PlaygroundPage() {
 
         <div className="mt-5 grid gap-3 lg:grid-cols-[0.7fr_1fr_1.4fr_1fr_auto]">
           <label className="block">
-            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Protocol</span>
+            <span className="text-[13px] font-medium text-slate-400">Protocol</span>
             <select
               value={protocolVersion}
               onChange={(event) => setProtocolVersion(Number(event.target.value) as 1 | 2)}
@@ -514,7 +515,7 @@ export default function X402PlaygroundPage() {
             </select>
           </label>
           <label className="block">
-            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Network</span>
+            <span className="text-[13px] font-medium text-slate-400">Network</span>
             <select
               value={signNetworkId}
               onChange={(event) => setSignNetworkId(event.target.value)}
@@ -524,7 +525,7 @@ export default function X402PlaygroundPage() {
             </select>
           </label>
           <label className="block">
-            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">payTo</span>
+            <span className="text-[13px] font-medium text-slate-400">payTo</span>
             <input
               value={signPayTo}
               onChange={(event) => setSignPayTo(event.target.value)}
@@ -533,7 +534,7 @@ export default function X402PlaygroundPage() {
             />
           </label>
           <label className="block">
-            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Amount</span>
+            <span className="text-[13px] font-medium text-slate-400">Amount</span>
             <input
               value={signAmount}
               onChange={(event) => setSignAmount(event.target.value)}
@@ -542,10 +543,12 @@ export default function X402PlaygroundPage() {
             />
           </label>
           <div className="flex items-end">
-            <button type="button" className="action-button min-h-12 w-full whitespace-nowrap" onClick={() => void signRealSample()} disabled={!isConnected || signing}>
-              {signing ? <RefreshCw size={16} className="animate-spin" /> : <PenLine size={16} />}
-              {signing ? "Signing..." : "Sign real sample"}
-            </button>
+            <ConnectWalletGate className="action-button min-h-12 w-full whitespace-nowrap">
+              <button type="button" className="action-button min-h-12 w-full whitespace-nowrap" onClick={() => void signRealSample()} disabled={!isConnected || signing}>
+                {signing ? <RefreshCw size={16} className="animate-spin" /> : <PenLine size={16} />}
+                {signing ? "Signing..." : "Sign real sample"}
+              </button>
+            </ConnectWalletGate>
           </div>
         </div>
         <p className="mt-3 text-xs leading-5 text-slate-500">

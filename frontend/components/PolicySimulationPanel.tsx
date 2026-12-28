@@ -424,7 +424,7 @@ function RequestStatus({status, blocked}: {status: ApprovalRequest["status"]; bl
 function MiniMetric({label, value}: {label: string; value: string}) {
   return (
     <div className="surface px-3 py-2.5">
-      <p className="text-xs uppercase tracking-wider text-slate-400">{label}</p>
+      <p className="text-[13px] text-slate-400">{label}</p>
       <p className="mt-1 truncate text-base font-semibold text-white">{value}</p>
     </div>
   );

@@ -10,6 +10,7 @@ import {
   Home,
   KeyRound,
   Landmark,
+  LineChart,
   Network,
   PlayCircle,
   RadioTower,
@@ -44,6 +45,7 @@ export const navGroups: NavGroup[] = [
     items: [
       {href: "/earn", label: "Save / Earn", icon: Zap, description: "Route USDC into Arc strategies"},
       {href: "/swap", label: "Swap", icon: ArrowRightLeft, description: "Compare Arc liquidity routes"},
+      {href: "/perps", label: "Agent perps", icon: LineChart, description: "Agent perps: policy-controlled trading on Extended"},
       {href: "/gateway", label: "Gateway", icon: Network, description: "Unified USDC balance"},
       {href: "/revenue", label: "Revenue", icon: Landmark, description: "Treasury fees vs gross volume"}
     ]
@@ -74,7 +76,7 @@ export const allNavItems: NavLeaf[] = [homeItem, ...navGroups.flatMap((group) =>
 
 export function isNavActive(pathname: string, href: string) {
   if (href === "/home") return pathname === "/home" || pathname === "/app" || pathname === "/";
-  return pathname === href || (href !== "/" && pathname.startsWith(href));
+  return pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
 }
 
 /** Resolve the active group + leaf for a pathname, for breadcrumb context. */

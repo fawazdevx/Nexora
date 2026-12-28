@@ -54,7 +54,7 @@ function XGlyph({size = 16}: {size?: number}) {
 
 const socialLinks = [
   {label: "X", href: import.meta.env.VITE_NEXORA_X_URL || "https://x.com/nexorafi", icon: XGlyph},
-  {label: "GitHub", href: import.meta.env.VITE_NEXORA_GITHUB_URL || "https://github.com", icon: GitFork},
+  {label: "GitHub", href: import.meta.env.VITE_NEXORA_GITHUB_URL || "https://github.com/fawazdevx/Nexora", icon: GitFork},
   {label: "Contact", href: "mailto:nexora.protocol@gmail.com", icon: Mail}
 ];
 
@@ -93,15 +93,8 @@ export function Footer() {
 
   return (
     <footer className="relative overflow-hidden border-t border-white/[0.08] bg-void/80 px-4 pb-10 pt-12 text-slate-300 backdrop-blur-xl md:px-6">
-      {/* Top accent line + ambient glow + oversized wordmark watermark. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-plasma/35 to-transparent" />
       <div className="pointer-events-none absolute -top-24 left-1/2 h-48 w-[40rem] -translate-x-1/2 rounded-full bg-plasma/[0.045] blur-3xl" />
-      <img
-        src="/nexora-wordmark-footer.png"
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-6 right-0 hidden w-[28rem] max-w-[60%] opacity-[0.04] md:block"
-      />
 
       <div className="relative mx-auto grid max-w-[1440px] gap-10 lg:grid-cols-[1.4fr_2fr]">
         <div className="flex flex-col gap-4">
@@ -117,7 +110,7 @@ export function Footer() {
               {statusOnline ? <span className={`absolute inline-flex h-full w-full animate-ping rounded-full ${dotClass} opacity-75`} /> : null}
               <span className={`relative inline-flex h-2 w-2 rounded-full ${dotClass}`} />
             </span>
-            Arc Testnet · {statusLabel}
+            API {statusLabel.toLowerCase()}
           </span>
           <div className="mt-1 flex gap-2.5">
             {socialLinks.map((link) => {
@@ -132,7 +125,7 @@ export function Footer() {
                   aria-label={link.label}
                   className="flex h-10 w-10 items-center justify-center rounded-md border border-white/[0.12] bg-white/[0.04] text-slate-300 transition-colors duration-200 hover:border-plasma/40 hover:bg-white/[0.08] hover:text-white"
                 >
-                  <Icon size={16} />
+                  <Icon size={16} aria-hidden="true" />
                 </a>
               );
             })}
@@ -141,8 +134,8 @@ export function Footer() {
 
         <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:grid-cols-4">
           {linkGroups.map((group) => (
-            <nav key={group.title} className="flex flex-col gap-3">
-              <p className="font-mono text-xs font-medium uppercase tracking-[0.16em] text-slate-500">{group.title}</p>
+            <nav key={group.title} aria-label={group.title} className="flex flex-col gap-3">
+              <p className="text-[13px] font-semibold text-slate-200">{group.title}</p>
               {group.links.map((link) => (
                 <a
                   key={`${group.title}-${link.label}`}
@@ -161,8 +154,7 @@ export function Footer() {
       <div className="relative mx-auto mt-10 flex max-w-[1440px] flex-col gap-4 border-t border-white/[0.08] pt-6 md:flex-row md:items-center md:justify-between">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-medium text-slate-500">
           <span>© {new Date().getFullYear()} Nexora Finance</span>
-          <span className="hidden text-slate-700 sm:inline">·</span>
-          <span className="hidden sm:inline">Arc Testnet · USDC · x402 · Agent Wallets</span>
+          <span className="hidden sm:inline">Arc Testnet is the primary deployment.</span>
         </div>
         <div className="flex flex-wrap gap-2.5">
           <a href="/docs/api" onClick={(event) => navigate(event, "/docs/api")} className="secondary-button min-h-10 px-4 py-2 text-sm">

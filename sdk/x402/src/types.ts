@@ -116,6 +116,8 @@ export type PaymentRequirements = {
     maxFeeBps?: number;
     salt?: `0x${string}`;
     nonce?: `0x${string}`;
+    // Payments must carry a signed Nexora spend envelope (X-Nexora-Envelope).
+    requireEnvelope?: boolean;
   };
 };
 
@@ -323,6 +325,9 @@ export type NexoraX402Config = {
   settle?: boolean;
   outputSchema?: unknown;
   extra?: PaymentRequirements["extra"];
+  // Require a signed Nexora spend envelope from paying agents. Requests without
+  // one get a 402 with error "envelope_required" before the facilitator is called.
+  requireEnvelope?: boolean;
   onReceipt?: NexoraReceiptCallback;
 };
 

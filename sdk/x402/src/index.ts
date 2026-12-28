@@ -21,6 +21,30 @@ export {
   type Permit2TypedData
 } from "./permit2.js";
 export {
+  AGENT_REGISTRATION_TYPES,
+  createSpendEnvelope,
+  encodeEnvelopeHeader,
+  ENVELOPE_HEADER,
+  ENVELOPE_MAX_TTL_SECONDS,
+  hashMandate,
+  hashSpendEnvelope,
+  MANDATE_TYPES,
+  mandateTypedData,
+  NEXORA_AGENT_DOMAIN,
+  parseEnvelopeHeader,
+  requestHashForPayment,
+  signSpendEnvelope,
+  SPEND_ENVELOPE_TYPES,
+  spendEnvelopeTypedData,
+  verifySpendEnvelope,
+  type EnvelopeCrypto,
+  type EnvelopeVerification,
+  type MandateMessage,
+  type SignedSpendEnvelope,
+  type SpendEnvelope,
+  type TypedDataSigner
+} from "./envelope.js";
+export {
   buildReceiveAuthorizationTypedData,
   bindSettlementNonce,
   randomSettlementSalt,

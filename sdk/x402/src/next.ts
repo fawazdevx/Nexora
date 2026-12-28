@@ -14,17 +14,21 @@ export function withNexoraX402(config: NexoraX402Config, handler: NexoraNextHand
       resource: config.resource ?? request.url
     });
     const payment = parseXPaymentHeader(request.headers.get("payment-signature") ?? request.headers.get("x-payment"));
+    const envelope = request.headers.get("x-nexora-envelope") || null;
 
     if (!payment) {
       return paymentRequired(paymentRequirements);
     }
+    if (config.requireEnvelope && !envelope) {
+      return paymentRequired(paymentRequirements, "envelope_required");
+    }
 
-    const verification = await client.verify(payment, paymentRequirements);
+    const verification = await client.verify(payment, paymentRequirements, envelope);
     if (!verification.isValid) {
       return paymentRequired(paymentRequirements, verification.invalidReason);
     }
 
-    const settlement = config.settle === false ? undefined : await client.settle(payment, paymentRequirements);
+    const settlement = config.settle === false ? undefined : await client.settle(payment, paymentRequirements, envelope);
     if (settlement && !settlement.success) {
       return paymentRequired(paymentRequirements, settlement.errorReason);
     }

@@ -155,7 +155,7 @@ function VComputeQuotePanel() {
 function QuoteMetric({label, value}: {label: string; value: string}) {
   return (
     <div className="surface p-3">
-      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</p>
+      <p className="text-[13px] font-medium text-slate-400">{label}</p>
       <p className="mt-2 text-sm font-semibold text-white">{value}</p>
     </div>
   );

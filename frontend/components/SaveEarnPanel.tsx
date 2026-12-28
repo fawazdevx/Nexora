@@ -8,6 +8,7 @@ import {shortAddress, arcTestnet, switchToArc} from "@/lib/arc";
 import {StatMetric} from "@/components/StatMetric";
 import {apiGet} from "@/lib/api";
 import {userFacingPaymentError} from "@/lib/user-errors";
+import {ConnectWalletGate} from "@/components/ConnectWalletGate";
 
 const PERCENTS = [25, 50, 75] as const;
 
@@ -354,14 +355,16 @@ export function SaveEarnPanel() {
             <span className="font-mono text-white">{address ? shortAddress(address) : "Connect wallet"}</span>
           </div>
 
-          <button
-            onClick={submit}
-            className={`mt-4 min-h-12 w-full ${mode === "save" ? "action-button" : "secondary-button"}`}
-            disabled={!isConnected || !onArc || !profileReady || !amountIsPositive || pending}
-          >
-            {pending ? <Loader2 size={17} className="animate-spin" /> : mode === "save" ? <ArrowDownToLine size={17} /> : <ArrowUpFromLine size={17} />}
-            {pending ? "Submitting…" : mode === "save" ? `Save to ${PROFILE_DETAILS[profile].label}` : `Withdraw from ${PROFILE_DETAILS[profile].label}`}
-          </button>
+<ConnectWalletGate className="action-button mt-4 min-h-12 w-full">
+            <button
+              onClick={submit}
+              className={`mt-4 min-h-12 w-full ${mode === "save" ? "action-button" : "secondary-button"}`}
+              disabled={!isConnected || !onArc || !profileReady || !amountIsPositive || pending}
+            >
+              {pending ? <Loader2 size={17} className="animate-spin" /> : mode === "save" ? <ArrowDownToLine size={17} /> : <ArrowUpFromLine size={17} />}
+              {pending ? "Submitting…" : mode === "save" ? `Save to ${PROFILE_DETAILS[profile].label}` : `Withdraw from ${PROFILE_DETAILS[profile].label}`}
+            </button>
+</ConnectWalletGate>
         </section>
 
         {/* Routing diagram + facts */}

@@ -1,0 +1,348 @@
+{
+  "description": "Nexora agent identity and spend envelope EIP-712 vectors. Keys are public Anvil development keys: test use only.",
+  "domain": {
+    "name": "Nexora Agent Payments",
+    "version": "1"
+  },
+  "types": {
+    "AgentRegistration": [
+      {
+        "name": "agentId",
+        "type": "string"
+      },
+      {
+        "name": "agentKey",
+        "type": "address"
+      },
+      {
+        "name": "expiresAt",
+        "type": "uint64"
+      },
+      {
+        "name": "nonce",
+        "type": "bytes32"
+      }
+    ],
+    "Mandate": [
+      {
+        "name": "agentId",
+        "type": "string"
+      },
+      {
+        "name": "agentKey",
+        "type": "address"
+      },
+      {
+        "name": "maxPerTxUsdc",
+        "type": "uint256"
+      },
+      {
+        "name": "dailyLimitUsdc",
+        "type": "uint256"
+      },
+      {
+        "name": "allowedServices",
+        "type": "string[]"
+      },
+      {
+        "name": "allowedRecipients",
+        "type": "address[]"
+      },
+      {
+        "name": "chainIds",
+        "type": "uint256[]"
+      },
+      {
+        "name": "validFrom",
+        "type": "uint64"
+      },
+      {
+        "name": "validUntil",
+        "type": "uint64"
+      },
+      {
+        "name": "version",
+        "type": "uint64"
+      }
+    ],
+    "SpendEnvelope": [
+      {
+        "name": "mandateHash",
+        "type": "bytes32"
+      },
+      {
+        "name": "serviceId",
+        "type": "string"
+      },
+      {
+        "name": "recipient",
+        "type": "address"
+      },
+      {
+        "name": "amountAtomic",
+        "type": "uint256"
+      },
+      {
+        "name": "asset",
+        "type": "address"
+      },
+      {
+        "name": "chainId",
+        "type": "uint256"
+      },
+      {
+        "name": "requestHash",
+        "type": "bytes32"
+      },
+      {
+        "name": "nonce",
+        "type": "bytes32"
+      },
+      {
+        "name": "expiresAt",
+        "type": "uint64"
+      }
+    ]
+  },
+  "keys": {
+    "operator": {
+      "privateKey": "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d",
+      "address": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"
+    },
+    "agent": {
+      "privateKey": "0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a",
+      "address": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"
+    }
+  },
+  "verifyAt": 1700000000,
+  "registration": {
+    "message": {
+      "agentId": "agent-vector-1",
+      "agentKey": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+      "expiresAt": 1900000000,
+      "nonce": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+    },
+    "signature": "0x02caea195e8740712c8ddd8ff64caf6f6b6601bec540ffc389f1d7914e35661940e52ce4e820b56bcb69bf12b061274a0f07df2939424163cc9275e3a33756981b"
+  },
+  "mandate": {
+    "message": {
+      "agentId": "agent-vector-1",
+      "agentKey": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+      "maxPerTxUsdc": "100000000",
+      "dailyLimitUsdc": "1000000000",
+      "allowedServices": [],
+      "allowedRecipients": [],
+      "chainIds": [
+        5042002,
+        84532,
+        421614
+      ],
+      "validFrom": 1699996400,
+      "validUntil": 1800000000,
+      "version": 1
+    },
+    "structHash": "0xde56a438c7f86163a639755df6bbff531a1e335c23384b91912def2eda69a54c",
+    "signature": "0x72e7927e6cf94af16a9c0a4028ecfca9d2494d889df1b1f2af19e37ff66678f412f94bbe347d834733777bf5a78593416b640ea2b31e99e18c07f2cc4efbed7a1c"
+  },
+  "envelope": {
+    "message": {
+      "mandateHash": "0xde56a438c7f86163a639755df6bbff531a1e335c23384b91912def2eda69a54c",
+      "serviceId": "svc-x402",
+      "recipient": "0x3333333333333333333333333333333333333333",
+      "amountAtomic": "10000",
+      "asset": "0x6666666666666666666666666666666666666666",
+      "chainId": 5042002,
+      "requestHash": "0x00000000000000000000000000000000000000000000000000000000000000ab",
+      "nonce": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "expiresAt": 1700000300
+    },
+    "structHash": "0x46dd73e250f262420f7e5824a566b2f21de5f9f51f962908dd73946083759976",
+    "signature": "0x4424cf36fac49a441c92ce466149c4de8c91d6ae90035ca24c61ada4c1482e553ebabef49ff0ec3bad54c2c96d815fee14a93ee3832673110654f62f662a60521c",
+    "header": "eyJlbnZlbG9wZSI6eyJtYW5kYXRlSGFzaCI6IjB4ZGU1NmE0MzhjN2Y4NjE2M2E2Mzk3NTVkZjZiYmZmNTMxYTFlMzM1YzIzMzg0YjkxOTEyZGVmMmVkYTY5YTU0YyIsInNlcnZpY2VJZCI6InN2Yy14NDAyIiwicmVjaXBpZW50IjoiMHgzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzIiwiYW1vdW50QXRvbWljIjoiMTAwMDAiLCJhc3NldCI6IjB4NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NiIsImNoYWluSWQiOjUwNDIwMDIsInJlcXVlc3RIYXNoIjoiMHgwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGFiIiwibm9uY2UiOiIweGIyYjJiMmIyYjJiMmIyYjJiMmIyYjJiMmIyYjJiMmIyYjJiMmIyYjJiMmIyYjJiMmIyYjJiMmIyYjJiMmIyYjIiLCJleHBpcmVzQXQiOjE3MDAwMDAzMDB9LCJzaWduYXR1cmUiOiIweDQ0MjRjZjM2ZmFjNDlhNDQxYzkyY2U0NjYxNDljNGRlOGM5MWQ2YWU5MDAzNWNhMjRjNjFhZGE0YzE0ODJlNTUzZWJhYmVmNDlmZjBlYzNiYWQ1NGMyYzk2ZDgxNWZlZTE0YTkzZWUzODMyNjczMTEwNjU0ZjYyZjY2MmE2MDUyMWMifQ"
+  },
+  "facilitatorRequestHash": {
+    "resource": "https://seller.example/paid",
+    "authorizationNonce": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+    "requestHash": "0x9e52d1bfeb8279d83bbd3688bc6ee48ea44b3c16be97ced2d3415a0f36a47be0"
+  },
+  "invalid": [
+    {
+      "name": "tampered serviceId",
+      "envelope": {
+        "mandateHash": "0xde56a438c7f86163a639755df6bbff531a1e335c23384b91912def2eda69a54c",
+        "serviceId": "svc-other",
+        "recipient": "0x3333333333333333333333333333333333333333",
+        "amountAtomic": "10000",
+        "asset": "0x6666666666666666666666666666666666666666",
+        "chainId": 5042002,
+        "requestHash": "0x00000000000000000000000000000000000000000000000000000000000000ab",
+        "nonce": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "expiresAt": 1700000300
+      },
+      "signature": "0x4424cf36fac49a441c92ce466149c4de8c91d6ae90035ca24c61ada4c1482e553ebabef49ff0ec3bad54c2c96d815fee14a93ee3832673110654f62f662a60521c",
+      "reason": "envelope_bad_signature"
+    },
+    {
+      "name": "tampered recipient",
+      "envelope": {
+        "mandateHash": "0xde56a438c7f86163a639755df6bbff531a1e335c23384b91912def2eda69a54c",
+        "serviceId": "svc-x402",
+        "recipient": "0x4444444444444444444444444444444444444444",
+        "amountAtomic": "10000",
+        "asset": "0x6666666666666666666666666666666666666666",
+        "chainId": 5042002,
+        "requestHash": "0x00000000000000000000000000000000000000000000000000000000000000ab",
+        "nonce": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "expiresAt": 1700000300
+      },
+      "signature": "0x4424cf36fac49a441c92ce466149c4de8c91d6ae90035ca24c61ada4c1482e553ebabef49ff0ec3bad54c2c96d815fee14a93ee3832673110654f62f662a60521c",
+      "reason": "envelope_bad_signature"
+    },
+    {
+      "name": "tampered amountAtomic",
+      "envelope": {
+        "mandateHash": "0xde56a438c7f86163a639755df6bbff531a1e335c23384b91912def2eda69a54c",
+        "serviceId": "svc-x402",
+        "recipient": "0x3333333333333333333333333333333333333333",
+        "amountAtomic": "10001",
+        "asset": "0x6666666666666666666666666666666666666666",
+        "chainId": 5042002,
+        "requestHash": "0x00000000000000000000000000000000000000000000000000000000000000ab",
+        "nonce": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "expiresAt": 1700000300
+      },
+      "signature": "0x4424cf36fac49a441c92ce466149c4de8c91d6ae90035ca24c61ada4c1482e553ebabef49ff0ec3bad54c2c96d815fee14a93ee3832673110654f62f662a60521c",
+      "reason": "envelope_bad_signature"
+    },
+    {
+      "name": "tampered asset",
+      "envelope": {
+        "mandateHash": "0xde56a438c7f86163a639755df6bbff531a1e335c23384b91912def2eda69a54c",
+        "serviceId": "svc-x402",
+        "recipient": "0x3333333333333333333333333333333333333333",
+        "amountAtomic": "10000",
+        "asset": "0x7777777777777777777777777777777777777777",
+        "chainId": 5042002,
+        "requestHash": "0x00000000000000000000000000000000000000000000000000000000000000ab",
+        "nonce": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "expiresAt": 1700000300
+      },
+      "signature": "0x4424cf36fac49a441c92ce466149c4de8c91d6ae90035ca24c61ada4c1482e553ebabef49ff0ec3bad54c2c96d815fee14a93ee3832673110654f62f662a60521c",
+      "reason": "envelope_bad_signature"
+    },
+    {
+      "name": "tampered chainId",
+      "envelope": {
+        "mandateHash": "0xde56a438c7f86163a639755df6bbff531a1e335c23384b91912def2eda69a54c",
+        "serviceId": "svc-x402",
+        "recipient": "0x3333333333333333333333333333333333333333",
+        "amountAtomic": "10000",
+        "asset": "0x6666666666666666666666666666666666666666",
+        "chainId": 84532,
+        "requestHash": "0x00000000000000000000000000000000000000000000000000000000000000ab",
+        "nonce": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "expiresAt": 1700000300
+      },
+      "signature": "0x4424cf36fac49a441c92ce466149c4de8c91d6ae90035ca24c61ada4c1482e553ebabef49ff0ec3bad54c2c96d815fee14a93ee3832673110654f62f662a60521c",
+      "reason": "envelope_bad_signature"
+    },
+    {
+      "name": "tampered requestHash",
+      "envelope": {
+        "mandateHash": "0xde56a438c7f86163a639755df6bbff531a1e335c23384b91912def2eda69a54c",
+        "serviceId": "svc-x402",
+        "recipient": "0x3333333333333333333333333333333333333333",
+        "amountAtomic": "10000",
+        "asset": "0x6666666666666666666666666666666666666666",
+        "chainId": 5042002,
+        "requestHash": "0x00000000000000000000000000000000000000000000000000000000000000ac",
+        "nonce": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "expiresAt": 1700000300
+      },
+      "signature": "0x4424cf36fac49a441c92ce466149c4de8c91d6ae90035ca24c61ada4c1482e553ebabef49ff0ec3bad54c2c96d815fee14a93ee3832673110654f62f662a60521c",
+      "reason": "envelope_bad_signature"
+    },
+    {
+      "name": "tampered nonce",
+      "envelope": {
+        "mandateHash": "0xde56a438c7f86163a639755df6bbff531a1e335c23384b91912def2eda69a54c",
+        "serviceId": "svc-x402",
+        "recipient": "0x3333333333333333333333333333333333333333",
+        "amountAtomic": "10000",
+        "asset": "0x6666666666666666666666666666666666666666",
+        "chainId": 5042002,
+        "requestHash": "0x00000000000000000000000000000000000000000000000000000000000000ab",
+        "nonce": "0xb3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3",
+        "expiresAt": 1700000300
+      },
+      "signature": "0x4424cf36fac49a441c92ce466149c4de8c91d6ae90035ca24c61ada4c1482e553ebabef49ff0ec3bad54c2c96d815fee14a93ee3832673110654f62f662a60521c",
+      "reason": "envelope_bad_signature"
+    },
+    {
+      "name": "tampered expiresAt",
+      "envelope": {
+        "mandateHash": "0xde56a438c7f86163a639755df6bbff531a1e335c23384b91912def2eda69a54c",
+        "serviceId": "svc-x402",
+        "recipient": "0x3333333333333333333333333333333333333333",
+        "amountAtomic": "10000",
+        "asset": "0x6666666666666666666666666666666666666666",
+        "chainId": 5042002,
+        "requestHash": "0x00000000000000000000000000000000000000000000000000000000000000ab",
+        "nonce": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "expiresAt": 1700000301
+      },
+      "signature": "0x4424cf36fac49a441c92ce466149c4de8c91d6ae90035ca24c61ada4c1482e553ebabef49ff0ec3bad54c2c96d815fee14a93ee3832673110654f62f662a60521c",
+      "reason": "envelope_bad_signature"
+    },
+    {
+      "name": "signed by a key other than the agent key",
+      "envelope": {
+        "mandateHash": "0xde56a438c7f86163a639755df6bbff531a1e335c23384b91912def2eda69a54c",
+        "serviceId": "svc-x402",
+        "recipient": "0x3333333333333333333333333333333333333333",
+        "amountAtomic": "10000",
+        "asset": "0x6666666666666666666666666666666666666666",
+        "chainId": 5042002,
+        "requestHash": "0x00000000000000000000000000000000000000000000000000000000000000ab",
+        "nonce": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "expiresAt": 1700000300
+      },
+      "signature": "0xe6060f27e56f414779b45aa1b2349ccf52cff45f374a9f2a7c387a0bca1da4fa42bda053b8be70aca338fecb6666f13172621947f5f2437e798c8df177a0cb791b",
+      "reason": "envelope_bad_signature"
+    },
+    {
+      "name": "expired",
+      "envelope": {
+        "mandateHash": "0xde56a438c7f86163a639755df6bbff531a1e335c23384b91912def2eda69a54c",
+        "serviceId": "svc-x402",
+        "recipient": "0x3333333333333333333333333333333333333333",
+        "amountAtomic": "10000",
+        "asset": "0x6666666666666666666666666666666666666666",
+        "chainId": 5042002,
+        "requestHash": "0x00000000000000000000000000000000000000000000000000000000000000ab",
+        "nonce": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "expiresAt": 1700000300
+      },
+      "signature": "0x4424cf36fac49a441c92ce466149c4de8c91d6ae90035ca24c61ada4c1482e553ebabef49ff0ec3bad54c2c96d815fee14a93ee3832673110654f62f662a60521c",
+      "verifyAt": 1700000301,
+      "reason": "envelope_expired"
+    },
+    {
+      "name": "valid for longer than 10 minutes",
+      "envelope": {
+        "mandateHash": "0xde56a438c7f86163a639755df6bbff531a1e335c23384b91912def2eda69a54c",
+        "serviceId": "svc-x402",
+        "recipient": "0x3333333333333333333333333333333333333333",
+        "amountAtomic": "10000",
+        "asset": "0x6666666666666666666666666666666666666666",
+        "chainId": 5042002,
+        "requestHash": "0x00000000000000000000000000000000000000000000000000000000000000ab",
+        "nonce": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "expiresAt": 1700000300
+      },
+      "signature": "0x4424cf36fac49a441c92ce466149c4de8c91d6ae90035ca24c61ada4c1482e553ebabef49ff0ec3bad54c2c96d815fee14a93ee3832673110654f62f662a60521c",
+      "verifyAt": 1699999699,
+      "reason": "envelope_ttl_too_long"
+    }
+  ]
+}
