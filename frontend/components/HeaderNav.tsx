@@ -1,4 +1,4 @@
-import {useState} from "react";
+import {useEffect, useState} from "react";
 import {createPortal} from "react-dom";
 import {AnimatePresence, motion} from "framer-motion";
 import {ChevronDown, Menu, X} from "lucide-react";
@@ -16,8 +16,17 @@ export function HeaderNav({pathname}: {pathname: string}) {
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const homeActive = pathname === "/home" || pathname === "/app" || pathname === "/";
 
+  useEffect(() => {
+    if (!openGroup) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpenGroup(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openGroup]);
+
   return (
-    <nav className="hidden items-center gap-1 lg:flex">
+    <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
       <a
         href={homeItem.href}
         onClick={(event) => go(event, homeItem.href)}
@@ -42,6 +51,9 @@ export function HeaderNav({pathname}: {pathname: string}) {
             className="relative"
             onMouseEnter={() => setOpenGroup(group.label)}
             onMouseLeave={() => setOpenGroup(null)}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpenGroup(null);
+            }}
           >
             <button
               type="button"
@@ -108,9 +120,23 @@ export function MobileNav({pathname}: {pathname: string}) {
   const [open, setOpen] = useState(false);
   const homeActive = pathname === "/home" || pathname === "/app" || pathname === "/";
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="secondary-button min-h-11 px-3 lg:hidden" aria-label="Open menu">
+      <button type="button" onClick={() => setOpen(true)} className="secondary-button min-h-11 px-3 lg:hidden" aria-label="Open menu" aria-expanded={open}>
         <Menu size={18} />
       </button>
 
@@ -129,6 +155,9 @@ export function MobileNav({pathname}: {pathname: string}) {
                 transition={{duration: 0.2}}
               />
               <motion.aside
+                role="dialog"
+                aria-modal="true"
+                aria-label="Menu"
                 className="absolute right-0 top-0 flex h-full w-[min(360px,100vw)] flex-col overflow-y-auto border-l border-white/[0.1] bg-void p-5 scrollbar-hide"
                 initial={{x: "100%"}}
                 animate={{x: 0}}
@@ -137,7 +166,7 @@ export function MobileNav({pathname}: {pathname: string}) {
               >
                 <div className="flex items-center justify-between">
                   <img src="/nexora-wordmark-tight.png" alt="Nexora" className="h-6 w-auto" />
-                  <button type="button" onClick={() => setOpen(false)} className="secondary-button min-h-10 px-3" aria-label="Close menu">
+                  <button type="button" autoFocus onClick={() => setOpen(false)} className="secondary-button min-h-10 px-3" aria-label="Close menu">
                     <X size={16} />
                   </button>
                 </div>

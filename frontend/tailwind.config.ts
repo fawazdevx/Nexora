@@ -9,6 +9,7 @@ const config: Config = {
         panel: "#12101b",
         line: "#2a2638",
         cyan: "#7dd3fc",
+        sky: "#7dd3fc",
         mint: "#6ee7b7",
         magenta: "#ec4899",
         amber: "#f59e0b",
