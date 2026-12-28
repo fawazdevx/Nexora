@@ -38,7 +38,7 @@ export default function PaymentsPage() {
         description="Review policy decisions, risk flags, recipients, chains, Circle execution state, transaction hashes, and receipt links for governed agent payments."
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatMetric variant="panel" icon={ShieldCheck} label="Pending approval" value={pending.length} loading={snapshot.isLoading} accent />
         <StatMetric variant="panel" icon={Play} label="Ready to execute" value={approved.length} loading={snapshot.isLoading} />
         <StatMetric variant="panel" icon={ReceiptText} label="Receipts" value={payments.length} loading={snapshot.isLoading} />
@@ -89,28 +89,29 @@ export default function PaymentsPage() {
         </div>
 
         <div className="hidden overflow-x-auto lg:block">
-          <table className="w-full min-w-[900px] text-left text-sm">
-            <thead className="border-b border-white/[0.08] text-slate-400">
+          <table className="w-full min-w-[900px] text-left text-sm [&_td]:px-3 [&_th]:px-3">
+            <caption className="sr-only">Payment records</caption>
+            <thead className="border-b border-white/[0.08] text-[13px] text-slate-400">
               <tr>
-                <th className="py-3">Request</th>
-                <th>Service</th>
-                <th>Source</th>
-                <th>Recipient</th>
-                <th>Chain</th>
-                <th>Amount</th>
-                <th>Status</th>
-                <th>Receipt</th>
+                <th scope="col" className="py-3 font-medium">Request</th>
+                <th scope="col" className="font-medium">Service</th>
+                <th scope="col" className="font-medium">Source</th>
+                <th scope="col" className="font-medium">Recipient</th>
+                <th scope="col" className="font-medium">Chain</th>
+                <th scope="col" className="text-right font-medium">Amount</th>
+                <th scope="col" className="font-medium">Status</th>
+                <th scope="col" className="font-medium">Receipt</th>
               </tr>
             </thead>
             <tbody>
               {payments.map((payment) => (
-                <tr key={payment.id} className="border-b border-white/[0.07] transition hover:bg-white/[0.025]">
-                  <td className="py-4 font-mono text-slate-300">{payment.txHash ? shortAddress(payment.txHash) : shortAddress(payment.requestHash)}</td>
+                <tr key={payment.id} className="border-b border-white/[0.07] transition-colors hover:bg-white/[0.025]">
+                  <td className="py-3.5 font-mono text-slate-300">{payment.txHash ? shortAddress(payment.txHash) : shortAddress(payment.requestHash)}</td>
                   <td className="text-white">{payment.serviceName}</td>
-                  <td>{payment.external?.provider === "circle_agent_marketplace" ? "Circle" : "Nexora x402"}</td>
+                  <td className="text-slate-300">{payment.external?.provider === "circle_agent_marketplace" ? "Circle" : "Nexora x402"}</td>
                   <td className="font-mono text-xs text-slate-300">{shortAddress(payment.publisherAddress)}</td>
-                  <td>{payment.external?.network ?? payment.external?.chain ?? "Arc"}</td>
-                  <td>{usd(payment.amountUsdc)}</td>
+                  <td className="text-slate-300">{payment.external?.network ?? payment.external?.chain ?? "Arc"}</td>
+                  <td className="text-right font-mono tabular-nums text-white">{usd(payment.amountUsdc)}</td>
                   <td><StatusPill status={payment.status} /></td>
                   <td><ReceiptActions receiptId={payment.id} /></td>
                 </tr>
@@ -168,7 +169,7 @@ function IntentCard({intent, operatorAddress, onChanged}: {intent: PaymentIntent
           <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-400">{intent.normalized.description}</p>
         </div>
         <div className="text-right">
-          <p className="text-xs uppercase tracking-wider text-slate-500">Amount</p>
+          <p className="text-[13px] text-slate-400">Amount</p>
           <p className="mt-1 text-2xl font-semibold text-mint">{usd(intent.normalized.amountUsdc)}</p>
         </div>
       </div>
@@ -182,7 +183,7 @@ function IntentCard({intent, operatorAddress, onChanged}: {intent: PaymentIntent
 
       <div className="mt-4 grid gap-3 lg:grid-cols-[1fr_0.8fr]">
         <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3">
-          <p className="text-xs uppercase tracking-wider text-slate-500">Policy decision</p>
+          <p className="text-[13px] text-slate-400">Policy decision</p>
           <div className="mt-3 grid gap-2 md:grid-cols-2">
             {intent.policy.checks.map((check) => (
               <div key={`${check.label}-${check.detail}`} className="flex items-start gap-2 text-sm">
@@ -197,7 +198,7 @@ function IntentCard({intent, operatorAddress, onChanged}: {intent: PaymentIntent
         </div>
 
         <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3">
-          <p className="text-xs uppercase tracking-wider text-slate-500">Risk flags</p>
+          <p className="text-[13px] text-slate-400">Risk flags</p>
           <div className="mt-3 space-y-2">
             {intent.policy.riskFlags.length === 0 ? (
               <p className="text-sm text-slate-400">No elevated risk flags.</p>
@@ -264,7 +265,7 @@ function ReceiptCard({payment}: {payment: Payment}) {
 function IntentMetric({label, value, mono}: {label: string; value: string; mono?: boolean}) {
   return (
     <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2.5">
-      <p className="text-[10px] uppercase tracking-[0.14em] text-slate-500">{label}</p>
+      <p className="text-xs text-slate-500">{label}</p>
       <p className={`mt-1 truncate text-sm font-semibold text-white ${mono ? "font-mono" : ""}`}>{value}</p>
     </div>
   );

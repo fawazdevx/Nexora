@@ -371,7 +371,7 @@ export default function ApiDocsPage() {
         </p>
         <div className="mt-5 overflow-x-auto rounded-xl border border-white/[0.08]">
           <table className="min-w-[780px] w-full text-left text-sm">
-            <thead className="bg-white/[0.04] text-xs uppercase tracking-[0.12em] text-slate-500">
+            <thead className="bg-white/[0.04] text-[13px] font-medium text-slate-400">
               <tr>
                 <th className="px-4 py-3 font-semibold">Network</th>
                 <th className="px-4 py-3 font-semibold">SDK name</th>
@@ -507,7 +507,7 @@ export default function ApiDocsPage() {
 
         <div className="mt-6 overflow-x-auto rounded-xl border border-white/[0.08]">
           <table className="min-w-[820px] w-full text-left text-sm">
-            <thead className="bg-white/[0.04] text-xs uppercase tracking-[0.12em] text-slate-500">
+            <thead className="bg-white/[0.04] text-[13px] font-medium text-slate-400">
               <tr>
                 <th className="px-4 py-3 font-semibold">Application need</th>
                 <th className="px-4 py-3 font-semibold">Nexora or Circle</th>
@@ -561,7 +561,7 @@ export default function ApiDocsPage() {
 
         <div className="mt-5 overflow-x-auto rounded-xl border border-white/[0.08]">
           <table className="min-w-[840px] w-full text-left text-sm">
-            <thead className="bg-white/[0.04] text-xs uppercase tracking-[0.12em] text-slate-500">
+            <thead className="bg-white/[0.04] text-[13px] font-medium text-slate-400">
               <tr>
                 <th className="px-4 py-3 font-semibold">Money action</th>
                 <th className="px-4 py-3 font-semibold">Nexora or Circle component</th>

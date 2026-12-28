@@ -17,6 +17,7 @@ import {supportedChains, switchToChain} from "@/lib/arc";
 import {enabledX402SignNetworks} from "@/lib/x402-networks";
 import {paySettlementContract, randomSalt, settlementAmountBaseUnits, waitForSettlement, type SettlementRequirements} from "@/lib/settlement";
 import {userFacingPaymentError} from "@/lib/user-errors";
+import {ConnectWalletGate} from "@/components/ConnectWalletGate";
 
 type FlowStep = "idle" | "switching" | "signing" | "confirming" | "verifying";
 
@@ -138,13 +139,13 @@ export function SettlementPanel() {
 
       <div className="mt-5 grid gap-3 lg:grid-cols-[1fr_1.4fr_1fr_auto]">
         <label className="block">
-          <span className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Network</span>
+          <span className="text-[13px] font-medium text-slate-400">Network</span>
           <select value={networkId} onChange={(event) => setNetworkId(event.target.value)} className="field mt-2 w-full">
             {networks.map((net) => <option key={net.id} value={net.id}>{net.label}</option>)}
           </select>
         </label>
         <label className="block">
-          <span className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Seller</span>
+          <span className="text-[13px] font-medium text-slate-400">Seller</span>
           <input
             value={seller}
             onChange={(event) => setSeller(event.target.value)}
@@ -153,14 +154,16 @@ export function SettlementPanel() {
           />
         </label>
         <label className="block">
-          <span className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Amount (USDC)</span>
+          <span className="text-[13px] font-medium text-slate-400">Amount (USDC)</span>
           <input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" className="field mt-2 w-full" />
         </label>
         <div className="flex items-end">
-          <button type="button" className="action-button min-h-12 w-full whitespace-nowrap" onClick={() => void pay()} disabled={!isConnected || busy}>
-            {busy ? <RefreshCw size={16} className="animate-spin" /> : <PenLine size={16} />}
-            {stepLabel(step)}
-          </button>
+          <ConnectWalletGate className="action-button min-h-12 w-full whitespace-nowrap">
+            <button type="button" className="action-button min-h-12 w-full whitespace-nowrap" onClick={() => void pay()} disabled={!isConnected || busy}>
+              {busy ? <RefreshCw size={16} className="animate-spin" /> : <PenLine size={16} />}
+              {stepLabel(step)}
+            </button>
+          </ConnectWalletGate>
         </div>
       </div>
 

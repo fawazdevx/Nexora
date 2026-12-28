@@ -26,6 +26,7 @@ import {
   randomPermit2Nonce
 } from "@/lib/permit2";
 import {userFacingPaymentError} from "@/lib/user-errors";
+import {ConnectWalletGate} from "@/components/ConnectWalletGate";
 
 type FlowStep = "idle" | "switching" | "checking" | "approving" | "signing" | "settling";
 type BotReadiness = {
@@ -293,7 +294,7 @@ export function BotchainPaymentPanel() {
 
       <div className="mt-5 grid gap-3 lg:grid-cols-[1.4fr_1fr_auto]">
         <label className="block">
-          <span className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Resource</span>
+          <span className="text-[13px] font-medium text-slate-400">Resource</span>
           <input
             value={resource}
             onChange={(event) => setResource(event.target.value)}
@@ -302,7 +303,7 @@ export function BotchainPaymentPanel() {
           />
         </label>
         <label className="block">
-          <span className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Amount (USDT)</span>
+          <span className="text-[13px] font-medium text-slate-400">Amount (USDT)</span>
           <input
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
@@ -311,15 +312,17 @@ export function BotchainPaymentPanel() {
           />
         </label>
         <div className="flex items-end">
-          <button
-            type="button"
-            className="action-button min-h-12 w-full whitespace-nowrap"
-            onClick={() => void pay()}
-            disabled={!isConnected || busy}
-          >
-            {busy ? <RefreshCw size={16} className="animate-spin" /> : <PenLine size={16} />}
-            {stepLabel(step)}
-          </button>
+<ConnectWalletGate className="action-button min-h-12 w-full whitespace-nowrap">
+            <button
+              type="button"
+              className="action-button min-h-12 w-full whitespace-nowrap"
+              onClick={() => void pay()}
+              disabled={!isConnected || busy}
+            >
+              {busy ? <RefreshCw size={16} className="animate-spin" /> : <PenLine size={16} />}
+              {stepLabel(step)}
+            </button>
+</ConnectWalletGate>
         </div>
       </div>
 

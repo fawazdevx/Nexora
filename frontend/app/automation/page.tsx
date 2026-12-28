@@ -12,6 +12,7 @@ import {shortAddress} from "@/lib/arc";
 import {timeAgo} from "@/lib/time";
 import {useAppSnapshot} from "@/hooks/useAppSnapshot";
 import {userFacingPaymentError} from "@/lib/user-errors";
+import {ConnectWalletGate} from "@/components/ConnectWalletGate";
 
 type Snapshot = NonNullable<ReturnType<typeof useAppSnapshot>["data"]>;
 type Recipe = Snapshot["automationRecipes"][number];
@@ -177,14 +178,16 @@ export default function AutomationPage() {
         title="Automation recipes"
         description="Create agent-side rules that watch spend, failures, approvals, policy expiry, and receipts, then notify you or pause risky agents."
         action={
-          <button type="button" onClick={runEvaluation} className="action-button" disabled={!isConnected || evaluating || recipes.length === 0}>
-            {evaluating ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />}
-            Run checks
-          </button>
+          <ConnectWalletGate className="action-button">
+            <button type="button" onClick={runEvaluation} className="action-button" disabled={!isConnected || evaluating || recipes.length === 0}>
+              {evaluating ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />}
+              Run checks
+            </button>
+          </ConnectWalletGate>
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatMetric variant="panel" icon={Workflow} label="Recipes" value={recipes.length} loading={snapshot.isLoading} />
         <StatMetric variant="panel" icon={CheckCircle2} label="Active" value={activeRecipes.length} loading={snapshot.isLoading} accent />
         <StatMetric variant="panel" icon={Activity} label="Actions fired" value={matchedRuns.length} loading={snapshot.isLoading} />
@@ -361,7 +364,7 @@ function NumberField({label, value, suffix, onChange}: {label: string; value: st
       {label}
       <div className="flex items-center gap-2 rounded-xl border border-white/[0.12] bg-white/[0.06] px-3">
         <input className="w-full bg-transparent py-3 text-white outline-none" type="number" min="0" value={value} onChange={(event) => onChange(event.target.value)} />
-        {suffix ? <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">{suffix}</span> : null}
+        {suffix ? <span className="text-[13px] font-medium text-slate-400">{suffix}</span> : null}
       </div>
     </label>
   );
