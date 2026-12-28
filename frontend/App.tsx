@@ -24,6 +24,7 @@ const ReputationPage = lazy(() => import("@/app/reputation/page"));
 const NotificationsSettingsPage = lazy(() => import("@/app/settings/notifications/page"));
 const PoliciesPage = lazy(() => import("@/app/settings/policies/page"));
 const PerpsPage = lazy(() => import("@/app/perps/page"));
+const NotFoundPage = lazy(() => import("@/app/not-found/page"));
 
 const routes: Record<string, React.ComponentType> = {
   "/": LandingPage,
@@ -79,7 +80,7 @@ export default function App() {
   const Page = useMemo(() => routes[pathname] ?? null, [pathname]);
 
   const receiptMatch = pathname.match(/^\/receipts\/([^/]+)$/);
-  const content = Page ? <Page /> : receiptMatch ? <ReceiptPage receiptId={decodeURIComponent(receiptMatch[1])} /> : <LandingPage />;
+  const content = Page ? <Page /> : receiptMatch ? <ReceiptPage receiptId={decodeURIComponent(receiptMatch[1])} /> : <NotFoundPage pathname={pathname} />;
 
   return <Suspense fallback={<RouteFallback />}>{content}</Suspense>;
 }
