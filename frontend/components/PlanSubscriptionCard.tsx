@@ -6,6 +6,7 @@ import {apiGet, apiPost, type AppSnapshot} from "@/lib/api";
 import {payTreasuryUsdc} from "@/lib/contracts";
 import {shortAddress} from "@/lib/arc";
 import {userFacingPaymentError} from "@/lib/user-errors";
+import {ConnectWalletGate} from "@/components/ConnectWalletGate";
 
 type Plan = {
   id: string;
@@ -161,10 +162,12 @@ export function PlanSubscriptionCard({
             <span>Pay with Arc USDC to activate.</span>
           )}
         </div>
-        <button type="button" className="action-button" onClick={activate} disabled={!isConnected || active || activating || plansLoading}>
-          {activating || plansLoading ? <Loader2 size={16} className="animate-spin" /> : null}
-          {active ? "Plan active" : activating ? "Activating..." : plansLoading ? "Loading plan..." : "Activate plan"}
-        </button>
+        <ConnectWalletGate className="action-button">
+          <button type="button" className="action-button" onClick={activate} disabled={!isConnected || active || activating || plansLoading}>
+            {activating || plansLoading ? <Loader2 size={16} className="animate-spin" /> : null}
+            {active ? "Plan active" : activating ? "Activating..." : plansLoading ? "Loading plan..." : "Activate plan"}
+          </button>
+        </ConnectWalletGate>
       </div>
     </section>
   );

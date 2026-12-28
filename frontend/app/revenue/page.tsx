@@ -252,27 +252,28 @@ export default function RevenuePage() {
           </div>
           {/* Desktop table */}
           <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[680px] text-left text-sm">
-              <thead className="border-b border-white/[0.08] text-slate-400">
+            <table className="w-full min-w-[680px] text-left text-sm [&_td]:px-3 [&_th]:px-3">
+              <caption className="sr-only">Fee receipts</caption>
+              <thead className="border-b border-white/[0.08] text-[13px] text-slate-400">
                 <tr>
-                  <th className="py-3">Source</th>
-                  <th>Gross</th>
-                  <th>Fee</th>
-                  <th>Net</th>
-                  <th>Tx</th>
-                  <th>Receipt</th>
+                  <th scope="col" className="py-3 font-medium">Source</th>
+                  <th scope="col" className="text-right font-medium">Gross</th>
+                  <th scope="col" className="text-right font-medium">Fee</th>
+                  <th scope="col" className="text-right font-medium">Net</th>
+                  <th scope="col" className="font-medium">Tx</th>
+                  <th scope="col" className="font-medium">Receipt</th>
                 </tr>
               </thead>
               <tbody>
                 {(dashboard?.feeReceipts ?? []).map((receipt) => (
-                  <tr key={receipt.id} className="border-b border-white/[0.07]">
+                  <tr key={receipt.id} className="border-b border-white/[0.07] transition-colors hover:bg-white/[0.025]">
                     <td className="py-4">
                       <p className="font-medium text-white">{receipt.label}</p>
                       <p className="mt-1 text-xs text-slate-500">{receipt.source}</p>
                     </td>
-                    <td>{usd(receipt.grossUsdc)}</td>
-                    <td className="text-mint">{usd(receipt.feeUsdc)}</td>
-                    <td>{usd(receipt.netUsdc)}</td>
+                    <td className="text-right font-mono tabular-nums text-slate-200">{usd(receipt.grossUsdc)}</td>
+                    <td className="text-right font-mono tabular-nums text-mint">{usd(receipt.feeUsdc)}</td>
+                    <td className="text-right font-mono tabular-nums text-slate-200">{usd(receipt.netUsdc)}</td>
                     <td>
                       {receipt.txHash ? (
                         <a className="inline-flex items-center gap-1 text-sky hover:text-white" href={`${arcTestnet.explorerUrl}/tx/${receipt.txHash}`} target="_blank" rel="noreferrer">

@@ -12,6 +12,7 @@ import {arcTestnet, shortAddress} from "@/lib/arc";
 import {useAppSnapshot} from "@/hooks/useAppSnapshot";
 import {createOnchainEscrow, fundOnchainEscrow, readOnchainEscrow, releaseOnchainEscrow, submitOnchainEscrow, verifyOnchainEscrow} from "@/lib/contracts";
 import {userFacingPaymentError} from "@/lib/user-errors";
+import {ConnectWalletGate} from "@/components/ConnectWalletGate";
 
 type Escrow = NonNullable<ReturnType<typeof useAppSnapshot>["data"]>["escrows"][number];
 type EscrowAction = "fund" | "submit" | "verify" | "release";
@@ -246,7 +247,7 @@ export default function EscrowPage() {
 
       <section className="panel">
         <p className="section-kicker">New agreement</p>
-        <h2 className="page-title">Create a USDC work escrow</h2>
+        <h2 className="mt-2 text-2xl font-semibold tracking-tight text-white md:text-[1.75rem]">Create a USDC work escrow</h2>
 
         <div className="mt-5">
           <p className="mb-2 text-sm font-medium text-slate-300">Start from a template</p>
@@ -301,10 +302,12 @@ export default function EscrowPage() {
           </p>
         </div>
 
-        <button className="action-button mt-5" onClick={createEscrow} disabled={!isConnected || creating}>
-          {creating ? <Loader2 size={16} className="animate-spin" /> : null}
-          {creating ? "Creating…" : "Create escrow"}
-        </button>
+        <ConnectWalletGate className="action-button mt-5">
+          <button className="action-button mt-5" onClick={createEscrow} disabled={!isConnected || creating}>
+            {creating ? <Loader2 size={16} className="animate-spin" /> : null}
+            {creating ? "Creating…" : "Create escrow"}
+          </button>
+        </ConnectWalletGate>
       </section>
 
       {snapshot.isLoading ? (
@@ -389,7 +392,7 @@ function EscrowCard({
         </div>
         <div className="shrink-0 rounded-xl border border-mint/25 bg-mint/10 px-3 py-1.5 text-right">
           <p className="text-lg font-bold text-mint">${escrow.amountUsdc}</p>
-          <p className="text-[10px] font-medium uppercase tracking-wider text-slate-500">payment</p>
+          <p className="text-xs font-medium text-slate-500">payment</p>
         </div>
       </div>
 
@@ -495,7 +498,7 @@ function EscrowReminderPanel({escrow, busy, onUpdate}: {escrow: Escrow; busy: bo
       </div>
 
       <div className="mt-4">
-        <p className="text-xs uppercase tracking-[0.16em] text-slate-500">Reminder timing</p>
+        <p className="text-[13px] text-slate-400">Reminder timing</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {[72, 24, 1, 0].map((offset) => (
             <button key={offset} type="button" onClick={() => toggleOffset(offset)} disabled={busy || disabled} className={`rounded-lg border px-3 py-1.5 text-xs font-bold transition ${offsets.includes(offset) ? "border-mint/35 bg-mint/10 text-mint" : "border-white/[0.1] bg-white/[0.04] text-slate-400"}`}>

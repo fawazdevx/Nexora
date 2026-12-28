@@ -182,7 +182,7 @@ export function AgentPerpsPolicyPanel({
 function Field({label, hint, children}: {label: string; hint?: string; children: React.ReactNode}) {
   return (
     <label className="block">
-      <span className="text-xs font-medium uppercase tracking-[0.12em] text-slate-500">{label}</span>
+      <span className="text-[13px] font-medium text-slate-400">{label}</span>
       <div className="mt-1.5">{children}</div>
       {hint ? <span className="mt-1 block text-xs text-slate-500">{hint}</span> : null}
     </label>

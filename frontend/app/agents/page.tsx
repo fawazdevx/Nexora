@@ -1,6 +1,7 @@
 import {useEffect, useState} from "react";
 import {Bot, Check, Coins, Copy, ExternalLink, Gauge, Loader2, Plus, RefreshCw, Send, Settings, ShieldCheck, Wallet} from "lucide-react";
 import {useAccount} from "wagmi";
+import {useConnectModal} from "@rainbow-me/rainbowkit";
 import toast from "react-hot-toast";
 import {apiPost} from "@/lib/api";
 import {circleAgentWalletChainIds, preferredAgentChainId, savePreferredAgentChainId} from "@/lib/agent-chain-preferences";
@@ -40,6 +41,7 @@ function statusCopy(status: string) {
 export default function AgentsPage() {
   const {address, isConnected} = useAccount();
   const walletReady = Boolean(address);
+  const {openConnectModal} = useConnectModal();
   const {arcName} = useArcName(address);
   const [creating, setCreating] = useState(false);
   const snapshot = useAppSnapshot();
@@ -53,7 +55,8 @@ export default function AgentsPage() {
 
   async function createAgentWallet() {
     if (!walletReady || !address) {
-      toast.error("Connect your wallet before creating an agent wallet.");
+      if (openConnectModal) openConnectModal();
+      else toast.error("Connect your wallet before creating an agent wallet.");
       return;
     }
     setCreating(true);
@@ -82,16 +85,16 @@ export default function AgentsPage() {
         description="Provision agent wallets, enforce spend rules, and monitor autonomous payment readiness."
         action={
           <div className="flex flex-wrap gap-2">
-            <button onClick={() => void snapshot.refetch()} className="secondary-button"><RefreshCw size={16} className={snapshot.isFetching ? "animate-spin" : ""} /> Refresh</button>
-            <button onClick={createAgentWallet} className="action-button" disabled={!walletReady || creating || Boolean(existingReadyWallet)}>
-              {creating ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
-              {creating ? "Creating…" : existingReadyWallet ? "Wallet already active" : walletReady ? "Create agent wallet" : "Connect wallet first"}
+            <button type="button" onClick={() => void snapshot.refetch()} className="secondary-button" disabled={snapshot.isFetching}><RefreshCw size={16} aria-hidden="true" className={snapshot.isFetching ? "animate-spin" : ""} /> {snapshot.isFetching ? "Refreshing…" : "Refresh"}</button>
+            <button type="button" onClick={createAgentWallet} className="action-button" disabled={creating || Boolean(existingReadyWallet)} aria-busy={creating || undefined}>
+              {creating ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
+              {creating ? "Creating…" : existingReadyWallet ? "Wallet already active" : walletReady ? "Create agent wallet" : "Connect wallet"}
             </button>
           </div>
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatMetric variant="panel" icon={Bot} label="Agent wallets" value={agents.length} loading={snapshot.isLoading} />
         <StatMetric variant="panel" icon={ShieldCheck} label="Ready" value={readyCount} loading={snapshot.isLoading} accent />
         <StatMetric variant="panel" icon={Loader2} label="Pending" value={pendingCount} loading={snapshot.isLoading} />
@@ -464,7 +467,7 @@ function formatUsdc(value: string) {
 function AllowlistGroup({label, items}: {label: string; items: string[]}) {
   return (
     <div>
-      <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
+      <p className="mb-1.5 text-[13px] font-medium text-slate-400">
         {label} · {items.length}
       </p>
       <div className="flex flex-wrap gap-1.5">

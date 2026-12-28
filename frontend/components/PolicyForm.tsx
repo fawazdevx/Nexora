@@ -27,6 +27,7 @@ import {useAppSnapshot} from "@/hooks/useAppSnapshot";
 import {userFacingPaymentError} from "@/lib/user-errors";
 import {PlanSubscriptionCard} from "@/components/PlanSubscriptionCard";
 import {PolicySimulationPanel} from "@/components/PolicySimulationPanel";
+import {ConnectWalletGate} from "@/components/ConnectWalletGate";
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 
@@ -954,15 +955,17 @@ export function PolicyForm({
               <RotateCcw size={15} /> Reset
             </button>
           ) : null}
-          <button
-            type="button"
-            onClick={() => void savePolicy()}
-            className="action-button"
-            disabled={!isConnected || !selectedAgent || saving || !canSave || (Boolean(selectedAgent?.address) && !policyChainReady)}
-          >
-            {saving ? <Loader2 size={16} className="animate-spin" /> : null}
-            {saveLabel}
-          </button>
+<ConnectWalletGate className="action-button">
+            <button
+              type="button"
+              onClick={() => void savePolicy()}
+              className="action-button"
+              disabled={!isConnected || !selectedAgent || saving || !canSave || (Boolean(selectedAgent?.address) && !policyChainReady)}
+            >
+              {saving ? <Loader2 size={16} className="animate-spin" /> : null}
+              {saveLabel}
+            </button>
+</ConnectWalletGate>
         </div>
       </div>
     </div>
@@ -1087,7 +1090,7 @@ function SummaryMetric({
         : "text-white";
   return (
     <div className="surface px-3 py-2.5">
-      <p className="text-xs uppercase tracking-wider text-slate-400">{label}</p>
+      <p className="text-[13px] text-slate-400">{label}</p>
       <p className={`mt-1 truncate text-[15px] font-semibold ${mono ? "font-mono text-xs" : ""} ${valueClass}`}>{value}</p>
     </div>
   );

@@ -112,7 +112,7 @@ export default function ReputationPage() {
           )}
 
           <div className="mt-6">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Activity composition</p>
+            <p className="text-[13px] font-medium text-slate-400">Activity composition</p>
             {loading ? (
               <div className="shimmer mt-2 h-2.5 w-full rounded-full" />
             ) : totalActivity > 0 ? (

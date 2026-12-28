@@ -126,7 +126,7 @@ export default function MaintenancePage() {
                       <span className={`relative inline-flex h-2 w-2 rounded-full ${card.tone === "good" ? "bg-mint" : "bg-amber"}`} />
                     </span>
                   </div>
-                  <p className="mt-3 text-xs uppercase tracking-[0.16em] text-slate-500">{card.label}</p>
+                  <p className="mt-3 text-[13px] text-slate-400">{card.label}</p>
                   <p className="mt-1 text-sm font-medium text-white">{card.value}</p>
                 </div>
               );

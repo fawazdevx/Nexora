@@ -724,7 +724,7 @@ function SummaryCard({label, value, icon}: {label: string; value: number; icon: 
     <div className="panel flex items-center gap-3 py-4">
       <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.04] text-orchid">{icon}</div>
       <div>
-        <p className="text-xs uppercase tracking-[0.14em] text-slate-500">{label}</p>
+        <p className="text-[13px] text-slate-400">{label}</p>
         <p className="mt-1 text-xl font-semibold text-white">{value}</p>
       </div>
     </div>
