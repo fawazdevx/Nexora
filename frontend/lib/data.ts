@@ -76,7 +76,7 @@ export const allNavItems: NavLeaf[] = [homeItem, ...navGroups.flatMap((group) =>
 
 export function isNavActive(pathname: string, href: string) {
   if (href === "/home") return pathname === "/home" || pathname === "/app" || pathname === "/";
-  return pathname === href || (href !== "/" && pathname.startsWith(href));
+  return pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
 }
 
 /** Resolve the active group + leaf for a pathname, for breadcrumb context. */

@@ -1,7 +1,11 @@
 export const NAVIGATE_EVENT = "nexora:navigate";
 
+function normalizePath(pathname: string) {
+  return pathname.replace(/\/+$/, "") || "/";
+}
+
 export function currentPath() {
-  return window.location.pathname.replace(/\/$/, "") || "/";
+  return normalizePath(window.location.pathname);
 }
 
 export function navigateTo(href: string) {
@@ -14,7 +18,8 @@ export function navigateTo(href: string) {
 
 export function readNavigationPath(event: Event) {
   if (event instanceof CustomEvent && typeof event.detail?.href === "string") {
-    return event.detail.href;
+    // Route on the path only; query strings and hashes stay in the URL for the page to read.
+    return normalizePath(new URL(event.detail.href, window.location.origin).pathname);
   }
   return currentPath();
 }
