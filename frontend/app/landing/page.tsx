@@ -60,9 +60,10 @@ function Eyebrow({children}: {children: React.ReactNode}) {
 }
 
 /** Oversized section headline: bright lead line + dimmed second line, both closing with a period. */
-function SectionHeading({lead, dim, className = ""}: {lead: string; dim?: string; className?: string}) {
+function SectionHeading({lead, dim, size = "lg"}: {lead: string; dim?: string; size?: "lg" | "md" | "sm"}) {
+  const scale = size === "lg" ? "text-[2.25rem] md:text-5xl lg:text-[3.25rem]" : size === "md" ? "text-[2.1rem] md:text-[2.75rem]" : "text-3xl md:text-[2.4rem]";
   return (
-    <h2 className={`mt-5 text-4xl font-semibold leading-[1.05] tracking-tight text-white md:text-5xl lg:text-[3.4rem] ${className}`}>
+    <h2 className={`mt-5 font-semibold tracking-[-0.035em] text-white ${scale}`} style={{lineHeight: 1.06, textWrap: "balance"}}>
       {lead}
       {dim ? (
         <>
@@ -104,7 +105,6 @@ const userSteps = [
   "Pay for services, use escrow, swap, or Save/Earn"
 ];
 
-const ROMAN = ["I", "II", "III", "IV"];
 
 /** Real Nexora stack — rendered as wordmarks in the marquee (no third-party logo assets are invented). */
 const stack: Array<[string, string]> = [
@@ -284,10 +284,7 @@ export default function LandingPage() {
           <AgentMesh />
           <motion.div className="relative" initial={{opacity: 0, y: 20}} animate={{opacity: 1, y: 0}} transition={{duration: 0.55}}>
             <div className="inline-flex items-center gap-2 rounded-md border border-mint/20 bg-mint/10 px-4 py-2 text-[15px] font-semibold text-mint">
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-mint" />
-              </span>
+              <span className="inline-flex h-2 w-2 rounded-full bg-mint" aria-hidden="true" />
               Built for Arc USDC workflows
             </div>
             <h1 className="mt-7 max-w-4xl text-[clamp(2.8rem,5.2vw,4.75rem)] font-semibold leading-[0.98] tracking-[-0.045em] text-white" style={{textWrap: "balance"}}>
@@ -296,7 +293,7 @@ export default function LandingPage() {
               <span className="block text-slate-500">and USDC applications.</span>
             </h1>
             <p className="mt-6 max-w-2xl text-xl leading-8 text-slate-300/90">
-              Create Circle agent wallets, set spending policies and approval queues, sell paid APIs with x402, manage escrow, and use Arc USDC across Gateway, swap, and Save/Earn flows.
+              Create Circle agent wallets, set spending policies and approval queues, charge for your own APIs with x402, manage escrow, and use Arc USDC across Gateway, swap, and Save/Earn.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <a href="/home" onClick={(event) => navigate(event, "/home")} className="action-button px-6">
@@ -310,14 +307,14 @@ export default function LandingPage() {
             </div>
 
             <div className="mt-10 max-w-3xl">
-              <p className="mb-3 flex items-center gap-2 font-mono text-xs uppercase tracking-[0.18em] text-slate-500">
+              <p className="mb-3 flex items-center gap-2 text-[13px] font-medium text-slate-400">
                 <span className="relative flex h-1.5 w-1.5">
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint opacity-75" />
                   <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-mint" />
                 </span>
-                Live · Arc Testnet
+                Live on Arc Testnet
               </p>
-              <div className="grid gap-3 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 <StatMetric value={settled} prefix="$" decimals={2} label="Settled volume" loading={loading} accent />
                 <StatMetric value={services} label="Listed services" loading={loading} />
                 <StatMetric value={agentWallets} label="Agent wallets" loading={loading} />
@@ -344,14 +341,13 @@ export default function LandingPage() {
             <SectionHeading lead="A control plane for agent payments." dim="USDC services, under your rules." />
           </div>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {/* Feature cell spans two columns on wide screens for a bento rhythm. */}
-            <article className="bento-feature flex flex-col justify-between md:col-span-2 md:row-span-2">
+            {/* Feature cell spans two columns and three rows; the other capabilities stack beside it. */}
+            <article className="bento-feature flex flex-col justify-between md:col-span-2 xl:row-span-3">
               <div>
                 <div className="mb-5 flex items-center justify-between">
                   <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-mint/20 bg-mint/10 text-mint">
                     <ShieldCheck size={22} />
                   </div>
-                  <span className="font-mono text-sm text-slate-500">01</span>
                 </div>
                 <h3 className="text-2xl font-semibold text-white">{capabilities[0].title}</h3>
                 <p className="mt-3 max-w-xl text-[15px] leading-7 text-slate-300/90">{capabilities[0].copy}</p>
@@ -362,18 +358,17 @@ export default function LandingPage() {
                 ))}
               </div>
             </article>
-            {capabilities.slice(1).map((item, index) => {
+            {capabilities.slice(1).map((item) => {
               const Icon = item.icon;
               return (
-                <article key={item.title} className="panel">
-                  <div className="mb-5 flex items-center justify-between">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-orchid">
-                      <Icon size={20} />
-                    </div>
-                    <span className="font-mono text-sm text-slate-500">{String(index + 2).padStart(2, "0")}</span>
+                <article key={item.title} className="panel flex items-start gap-4">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-orchid">
+                    <Icon size={20} aria-hidden="true" />
                   </div>
-                  <h3 className="text-lg font-semibold text-white">{item.title}</h3>
-                  <p className="mt-3 text-sm leading-6 text-slate-400">{item.copy}</p>
+                  <div className="min-w-0">
+                    <h3 className="text-lg font-semibold text-white">{item.title}</h3>
+                    <p className="mt-2 text-sm leading-6 text-slate-400">{item.copy}</p>
+                  </div>
                 </article>
               );
             })}
@@ -383,7 +378,7 @@ export default function LandingPage() {
         <Reveal id="developers" className="mx-auto grid max-w-[1440px] gap-5 px-4 py-14 md:px-6 lg:grid-cols-[0.9fr_1.1fr]">
           <div className="panel">
             <Eyebrow>For developers</Eyebrow>
-            <SectionHeading lead="Monetize API routes with x402." dim="Settle per request in USDC." className="lg:text-5xl" />
+            <SectionHeading lead="Monetize API routes with x402." dim="Settle per request in USDC." size="md" />
             <p className="muted-copy mt-5">
               Use the Nexora SDK to return payment requirements, verify signed payment headers, settle USDC payments, and serve paid responses.
             </p>
@@ -395,23 +390,23 @@ export default function LandingPage() {
           <CodeWindow />
         </Reveal>
 
-        <Reveal id="users" className="mx-auto grid max-w-[1440px] gap-5 px-4 py-14 md:px-6 lg:grid-cols-[1fr_0.9fr]">
+        <Reveal id="users" className="mx-auto grid max-w-[1440px] items-start gap-5 px-4 py-14 md:px-6 lg:grid-cols-[1fr_0.9fr]">
           <div className="panel">
             <Eyebrow>For users</Eyebrow>
-            <SectionHeading lead="A safer way to let agents spend." dim="Four steps to guardrailed USDC." className="lg:text-5xl" />
-            <div className="mt-8 grid gap-3">
+            <SectionHeading lead="A safer way to let agents spend." dim="Four steps to guardrailed USDC." size="md" />
+            <ol className="mt-8 grid gap-3">
               {userSteps.map((step, index) => (
-                <div key={step} className="surface flex items-center gap-5 px-5 py-4">
-                  <span className="w-8 shrink-0 font-mono text-2xl font-semibold text-white/25">{ROMAN[index]}</span>
+                <li key={step} className="surface flex items-center gap-4 px-5 py-4">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-plasma/30 bg-plasma/10 font-mono text-sm font-semibold text-orchid">{index + 1}</span>
                   <span className="font-medium text-white">{step}</span>
-                </div>
+                </li>
               ))}
-            </div>
+            </ol>
           </div>
           <div className="panel">
             <Eyebrow>Public surfaces</Eyebrow>
             <div className="mt-6 grid gap-3">
-              <SurfaceLink href="/builders" icon={<Bot size={18} />} title="Builder directory" copy="View builders and published services." />
+              <SurfaceLink href="/builders" icon={<Bot size={18} />} title="Builder directory" copy="See who is building on Nexora." />
               <SurfaceLink href="/revenue" icon={<Landmark size={18} />} title="Revenue proof" copy="Separate treasury fees from gross volume." />
             </div>
           </div>
@@ -445,7 +440,7 @@ export default function LandingPage() {
                     <Icon size={20} />
                   </div>
                   <h3 className="mt-5 text-lg font-semibold text-white">{tier.name}</h3>
-                  <div className="mt-3 flex items-baseline gap-2">
+                  <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                     <span className="text-3xl font-semibold tracking-tight text-white">{tier.price}</span>
                     <span className="text-sm text-slate-500">{tier.note}</span>
                   </div>
@@ -507,7 +502,7 @@ export default function LandingPage() {
           <div className="panel grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
             <div>
               <Eyebrow>Security and limits</Eyebrow>
-              <SectionHeading lead="Explicit controls before mainnet." dim="You can see what's live." className="lg:text-4xl" />
+              <SectionHeading lead="Explicit controls before mainnet." dim="You can see what's live." size="sm" />
               <p className="muted-copy mt-5">
                 Nexora keeps policy limits, fee routing, and network support visible so users can understand what is live and what is still testnet-only.
               </p>
@@ -534,7 +529,7 @@ export default function LandingPage() {
           <div className="panel flex flex-col items-start justify-between gap-5 md:flex-row md:items-center">
             <div>
               <Eyebrow>Build with Nexora</Eyebrow>
-              <SectionHeading lead="Start with an agent wallet." dim="Or integrate the x402 SDK." className="lg:text-4xl" />
+              <SectionHeading lead="Start with an agent wallet." dim="Or integrate the x402 SDK." size="sm" />
             </div>
             <div className="flex flex-wrap gap-3">
               <a href="/home" onClick={(event) => navigate(event, "/home")} className="action-button">Open Console</a>
@@ -700,7 +695,7 @@ function CodeWindow() {
 
 function SurfaceLink({href, icon, title, copy}: {href: string; icon: React.ReactNode; title: string; copy: string}) {
   return (
-    <a href={href} onClick={(event) => navigate(event, href)} className="surface flex items-center gap-4 px-4 py-3 transition hover:border-plasma/30">
+    <a href={href} onClick={(event) => navigate(event, href)} className="surface group flex items-center gap-4 px-4 py-3 transition hover:border-plasma/30">
       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-orchid">
         {icon}
       </div>
@@ -708,6 +703,7 @@ function SurfaceLink({href, icon, title, copy}: {href: string; icon: React.React
         <p className="font-semibold text-white">{title}</p>
         <p className="mt-1 text-sm text-slate-400">{copy}</p>
       </div>
+      <ArrowRight size={16} aria-hidden="true" className="ml-auto shrink-0 text-slate-600 transition group-hover:translate-x-0.5 group-hover:text-orchid" />
     </a>
   );
 }
