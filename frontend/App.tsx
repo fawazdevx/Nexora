@@ -1,28 +1,29 @@
-import {useEffect, useMemo, useState} from "react";
+import {lazy, Suspense, useEffect, useMemo, useState} from "react";
 import LandingPage from "@/app/landing/page";
-import HomePage from "@/app/page";
-import AgentsPage from "@/app/agents/page";
-import AutomationPage from "@/app/automation/page";
-import AgentMemoryPage from "@/app/memory/page";
-import EarnPage from "@/app/earn/page";
-import SwapPage from "@/app/swap/page";
-import ApiDocsPage from "@/app/docs/api/page";
-import BuildersPage from "@/app/builders/page";
-import X402PlaygroundPage from "@/app/x402/playground/page";
-import DeveloperDashboardPage from "@/app/developer/page";
-import RevenuePage from "@/app/revenue/page";
-import GatewayPage from "@/app/gateway/page";
-import DeploymentDashboardPage from "@/app/admin/deployments/page";
-import EscrowPage from "@/app/escrow/page";
-import PaymentsPage from "@/app/payments/page";
-import ReceiptPage from "@/app/receipts/page";
-import IdentityPage from "@/app/identity/page";
-import ReputationPage from "@/app/reputation/page";
-import NotificationsSettingsPage from "@/app/settings/notifications/page";
-import PoliciesPage from "@/app/settings/policies/page";
-import PerpsPage from "@/app/perps/page";
-import MaintenancePage from "@/app/maintenance/page";
 import {currentPath, NAVIGATE_EVENT, readNavigationPath} from "@/lib/router";
+import MaintenancePage from "@/app/maintenance/page";
+
+const HomePage = lazy(() => import("@/app/page"));
+const AgentsPage = lazy(() => import("@/app/agents/page"));
+const AutomationPage = lazy(() => import("@/app/automation/page"));
+const AgentMemoryPage = lazy(() => import("@/app/memory/page"));
+const EarnPage = lazy(() => import("@/app/earn/page"));
+const SwapPage = lazy(() => import("@/app/swap/page"));
+const ApiDocsPage = lazy(() => import("@/app/docs/api/page"));
+const BuildersPage = lazy(() => import("@/app/builders/page"));
+const X402PlaygroundPage = lazy(() => import("@/app/x402/playground/page"));
+const DeveloperDashboardPage = lazy(() => import("@/app/developer/page"));
+const RevenuePage = lazy(() => import("@/app/revenue/page"));
+const GatewayPage = lazy(() => import("@/app/gateway/page"));
+const DeploymentDashboardPage = lazy(() => import("@/app/admin/deployments/page"));
+const EscrowPage = lazy(() => import("@/app/escrow/page"));
+const PaymentsPage = lazy(() => import("@/app/payments/page"));
+const ReceiptPage = lazy(() => import("@/app/receipts/page"));
+const IdentityPage = lazy(() => import("@/app/identity/page"));
+const ReputationPage = lazy(() => import("@/app/reputation/page"));
+const NotificationsSettingsPage = lazy(() => import("@/app/settings/notifications/page"));
+const PoliciesPage = lazy(() => import("@/app/settings/policies/page"));
+const PerpsPage = lazy(() => import("@/app/perps/page"));
 
 const routes: Record<string, React.ComponentType> = {
   "/": LandingPage,
@@ -77,10 +78,19 @@ export default function App() {
 
   const Page = useMemo(() => routes[pathname] ?? null, [pathname]);
 
-  if (Page) return <Page />;
-
   const receiptMatch = pathname.match(/^\/receipts\/([^/]+)$/);
-  if (receiptMatch) return <ReceiptPage receiptId={decodeURIComponent(receiptMatch[1])} />;
+  const content = Page ? <Page /> : receiptMatch ? <ReceiptPage receiptId={decodeURIComponent(receiptMatch[1])} /> : <LandingPage />;
 
-  return <LandingPage />;
+  return <Suspense fallback={<RouteFallback />}>{content}</Suspense>;
+}
+
+/** Shown while a route's code loads; sized like a page header so the layout does not jump. */
+function RouteFallback() {
+  return (
+    <div className="space-y-4" role="status" aria-label="Loading page">
+      <div className="shimmer h-4 w-32 rounded" />
+      <div className="shimmer h-12 w-2/3 max-w-xl rounded-md" />
+      <div className="shimmer h-24 w-full rounded-lg" />
+    </div>
+  );
 }
