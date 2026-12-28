@@ -64,32 +64,43 @@ option {
 
   .page-title {
     @apply mt-2 text-4xl font-semibold tracking-tight text-white md:text-5xl;
-    font-size: clamp(2.25rem, 4.2vw, 4rem);
-    line-height: 0.96;
-    letter-spacing: -0.06em;
+    font-size: clamp(2.1rem, 3.6vw, 3.5rem);
+    line-height: 1.04;
+    letter-spacing: -0.045em;
+    text-wrap: balance;
   }
 
   .muted-copy {
-    @apply max-w-3xl text-base leading-7 text-slate-400;
+    @apply max-w-[68ch] text-base leading-7 text-slate-400;
+  }
+
+  /* Figures: the value leads, the label supports it. */
+  .stat-label {
+    @apply text-[13px] font-medium leading-5 text-slate-400;
+  }
+
+  .stat-value {
+    @apply font-mono text-2xl font-medium leading-tight tracking-tight text-white;
+    font-variant-numeric: tabular-nums;
   }
 
   .field {
-    @apply min-h-11 rounded-md border border-white/[0.12] bg-white/[0.035] px-4 py-2.5 text-base text-white outline-none transition-all duration-200 placeholder:text-slate-500 focus:border-plasma/70 focus:bg-white/[0.06] focus:shadow-[0_0_0_3px_rgba(155,92,246,0.1)] focus:ring-0;
+    @apply min-h-11 rounded-md border border-white/[0.12] bg-white/[0.035] px-4 py-2.5 text-base text-white outline-none transition-all duration-200 placeholder:text-slate-500 hover:border-white/[0.18] focus:border-plasma/70 focus:bg-white/[0.06] focus:shadow-[0_0_0_3px_rgba(155,92,246,0.14)] focus:ring-0 disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-magenta/60;
     border-radius: 0.375rem !important;
   }
 
   .action-button {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-plasma/35 bg-plasma px-4 py-2.5 text-[15px] font-semibold text-white shadow-[0_8px_24px_rgba(139,92,246,0.16)] transition-[background-color,border-color,box-shadow] duration-200 hover:border-orchid/60 hover:bg-violet hover:shadow-[0_10px_28px_rgba(139,92,246,0.22)] active:bg-violet disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-plasma/35 bg-plasma px-4 py-2.5 text-[15px] font-semibold text-white shadow-[0_8px_24px_rgba(139,92,246,0.16)] transition-[background-color,border-color,box-shadow,transform] duration-150 hover:border-orchid/60 hover:bg-violet hover:shadow-[0_10px_28px_rgba(139,92,246,0.22)] active:translate-y-px active:bg-violet disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none disabled:hover:border-plasma/35 disabled:hover:bg-plasma;
     border-radius: 0.375rem !important;
   }
 
   .danger-button {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-magenta/35 bg-magenta/10 px-4 py-2.5 text-[15px] font-semibold text-magenta transition-colors duration-200 hover:border-magenta/60 hover:bg-magenta/15 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-magenta/35 bg-magenta/10 px-4 py-2.5 text-[15px] font-semibold text-magenta transition-colors duration-200 hover:border-magenta/60 hover:bg-magenta/15 active:translate-y-px disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-magenta/35 disabled:hover:bg-magenta/10;
     border-radius: 0.375rem !important;
   }
 
   .secondary-button {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-white/[0.12] bg-white/[0.025] px-4 py-2.5 text-[15px] font-semibold text-slate-200 backdrop-blur-sm transition-colors duration-200 hover:border-plasma/35 hover:bg-white/[0.055] hover:text-white active:bg-white/[0.07];
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-white/[0.12] bg-white/[0.025] px-4 py-2.5 text-[15px] font-semibold text-slate-200 backdrop-blur-sm transition-colors duration-200 hover:border-plasma/35 hover:bg-white/[0.055] hover:text-white active:translate-y-px active:bg-white/[0.07] disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-white/[0.12] disabled:hover:bg-white/[0.025] disabled:hover:text-slate-200;
     border-radius: 0.375rem !important;
   }
 
@@ -118,6 +129,11 @@ option {
   .glass-card {
     @apply rounded-lg border border-white/[0.08] bg-panel/75 backdrop-blur-xl;
     border-radius: 0.625rem !important;
+  }
+
+  /* Table header cells: quiet, sentence case, aligned with the data below. */
+  .table-head {
+    @apply px-4 py-3 text-left text-[13px] font-medium text-slate-400;
   }
 
   .glow-text {
@@ -254,6 +270,8 @@ option {
 @media (prefers-reduced-motion: reduce) {
   .aurora,
   .shimmer,
+  .animate-ping,
+  .animate-pulse,
   .animate-fade-in,
   .animate-slide-up,
   .animate-scale-in {

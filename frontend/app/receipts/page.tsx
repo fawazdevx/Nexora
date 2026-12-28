@@ -1,6 +1,7 @@
 import {useEffect, useState} from "react";
 import {CheckCircle2, Copy, ExternalLink, ReceiptText, ShieldCheck} from "lucide-react";
 import toast from "react-hot-toast";
+import {navigateTo} from "@/lib/router";
 import {EmptyState} from "@/components/EmptyState";
 import {PageHeader} from "@/components/PageHeader";
 import {apiGet} from "@/lib/api";
@@ -107,7 +108,16 @@ export default function ReceiptPage({receiptId}: {receiptId: string}) {
       <EmptyState
         icon={<ReceiptText size={26} />}
         title="Receipt not found"
-        copy={error || "This public receipt link does not match a payment, escrow, plan, or indexed on-chain event."}
+        copy={
+          error && !/not found/i.test(error)
+            ? `Nexora could not load this receipt: ${error}`
+            : "This link does not match a payment, escrow, plan, or indexed on-chain event. Check the link, or find the receipt in your payment history."
+        }
+        action={
+          <button type="button" className="secondary-button" onClick={() => navigateTo("/payments")}>
+            Open payments
+          </button>
+        }
       />
     );
   }
@@ -139,7 +149,7 @@ export default function ReceiptPage({receiptId}: {receiptId: string}) {
             <p className="mt-1 break-all font-mono text-sm text-slate-300">{receipt.id}</p>
           </div>
           <div className="rounded-xl border border-mint/25 bg-mint/10 px-5 py-4 text-right">
-            <p className="text-xs uppercase tracking-wider text-slate-500">Amount</p>
+            <p className="text-[13px] text-slate-400">Amount</p>
             <p className="mt-1 text-3xl font-semibold text-mint">{usd(receipt.amountUsdc)}</p>
           </div>
         </div>
@@ -153,7 +163,7 @@ export default function ReceiptPage({receiptId}: {receiptId: string}) {
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           {parties.map((party) => (
             <div key={party.label} className="surface p-4">
-              <p className="text-xs uppercase tracking-wider text-slate-500">{party.label}</p>
+              <p className="text-[13px] text-slate-400">{party.label}</p>
               <p className="mt-2 break-all font-mono text-sm text-white">{party.address}</p>
             </div>
           ))}
@@ -216,7 +226,7 @@ export default function ReceiptPage({receiptId}: {receiptId: string}) {
 function ReceiptMetric({label, value}: {label: string; value: string}) {
   return (
     <div className="surface px-4 py-3">
-      <p className="text-xs uppercase tracking-wider text-slate-500">{label}</p>
+      <p className="text-[13px] text-slate-400">{label}</p>
       <p className="mt-1 font-semibold text-white">{value}</p>
     </div>
   );

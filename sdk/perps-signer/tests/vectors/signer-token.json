@@ -1,0 +1,89 @@
+{
+  "description": "Shared vectors: the backend issuer (backend/src/perps/extended/signer-token.ts) and the Python signer must agree on every value.",
+  "secret": "nexora-perps-signer-test-vector-secret-0001",
+  "verifyAt": 1700000030,
+  "order": {
+    "market": "BTC-USD",
+    "side": "BUY",
+    "type": "LIMIT",
+    "qty": "0.01",
+    "price": "65000.5",
+    "leverage": 3,
+    "reduceOnly": false,
+    "postOnly": true,
+    "timeInForce": "GTT",
+    "clientOrderId": "vector-order-1"
+  },
+  "orderCanonicalJson": "{\"clientOrderId\":\"vector-order-1\",\"leverage\":3,\"market\":\"BTC-USD\",\"postOnly\":true,\"price\":\"65000.5\",\"qty\":\"0.01\",\"reduceOnly\":false,\"side\":\"BUY\",\"timeInForce\":\"GTT\",\"type\":\"LIMIT\"}",
+  "orderHash": "0x9ac4def16316ae70d69dbc6b74d922f63271bd233deeb9e1ab0a0ab1187f5785",
+  "payload": {
+    "v": 1,
+    "tid": "11111111-2222-4333-8444-555555555555",
+    "oid": "perps_vector-1",
+    "aid": "agent-vector-1",
+    "net": "testnet",
+    "acct": 2,
+    "order": {
+      "market": "BTC-USD",
+      "side": "BUY",
+      "type": "LIMIT",
+      "qty": "0.01",
+      "price": "65000.5",
+      "leverage": 3,
+      "reduceOnly": false,
+      "postOnly": true,
+      "timeInForce": "GTT",
+      "clientOrderId": "vector-order-1"
+    },
+    "oh": "0x9ac4def16316ae70d69dbc6b74d922f63271bd233deeb9e1ab0a0ab1187f5785",
+    "iat": 1700000000,
+    "exp": 1700000060
+  },
+  "payloadCanonicalJson": "{\"acct\":2,\"aid\":\"agent-vector-1\",\"exp\":1700000060,\"iat\":1700000000,\"net\":\"testnet\",\"oh\":\"0x9ac4def16316ae70d69dbc6b74d922f63271bd233deeb9e1ab0a0ab1187f5785\",\"oid\":\"perps_vector-1\",\"order\":{\"clientOrderId\":\"vector-order-1\",\"leverage\":3,\"market\":\"BTC-USD\",\"postOnly\":true,\"price\":\"65000.5\",\"qty\":\"0.01\",\"reduceOnly\":false,\"side\":\"BUY\",\"timeInForce\":\"GTT\",\"type\":\"LIMIT\"},\"tid\":\"11111111-2222-4333-8444-555555555555\",\"v\":1}",
+  "token": "nxps1.eyJhY2N0IjoyLCJhaWQiOiJhZ2VudC12ZWN0b3ItMSIsImV4cCI6MTcwMDAwMDA2MCwiaWF0IjoxNzAwMDAwMDAwLCJuZXQiOiJ0ZXN0bmV0Iiwib2giOiIweDlhYzRkZWYxNjMxNmFlNzBkNjlkYmM2Yjc0ZDkyMmY2MzI3MWJkMjMzZGVlYjllMWFiMGEwYWIxMTg3ZjU3ODUiLCJvaWQiOiJwZXJwc192ZWN0b3ItMSIsIm9yZGVyIjp7ImNsaWVudE9yZGVySWQiOiJ2ZWN0b3Itb3JkZXItMSIsImxldmVyYWdlIjozLCJtYXJrZXQiOiJCVEMtVVNEIiwicG9zdE9ubHkiOnRydWUsInByaWNlIjoiNjUwMDAuNSIsInF0eSI6IjAuMDEiLCJyZWR1Y2VPbmx5IjpmYWxzZSwic2lkZSI6IkJVWSIsInRpbWVJbkZvcmNlIjoiR1RUIiwidHlwZSI6IkxJTUlUIn0sInRpZCI6IjExMTExMTExLTIyMjItNDMzMy04NDQ0LTU1NTU1NTU1NTU1NSIsInYiOjF9.UA0-yU21dh7MRiq63gK6531EQaItG7aziywU8oSi5So",
+  "report": {
+    "body": {
+      "tokenId": "11111111-2222-4333-8444-555555555555",
+      "orderId": "perps_vector-1",
+      "status": "submitted",
+      "externalOrderId": "ext-123",
+      "error": null,
+      "ts": 1700000030
+    },
+    "canonicalJson": "{\"error\":null,\"externalOrderId\":\"ext-123\",\"orderId\":\"perps_vector-1\",\"status\":\"submitted\",\"tokenId\":\"11111111-2222-4333-8444-555555555555\",\"ts\":1700000030}",
+    "signature": "d8db7830cc9bdcf06080cede0c52d98f8405712f98be89aa0661b21f3ea2ea21"
+  },
+  "invalid": [
+    {
+      "name": "tampered payload",
+      "token": "nxps1.eyJhY2N0IjoyLCJhaWQiOiJhZ2VudC12ZWN0b3ItMSIsImV4cCI6MTcwMDAwMDA2MCwiaWF0IjoxNzAwMDAwMDAwLCJuZXQiOiJ0ZXN0bmV0Iiwib2giOiIweDlhYzRkZWYxNjMxNmFlNzBkNjlkYmM2Yjc0ZDkyMmY2MzI3MWJkMjMzZGVlYjllMWFiMGEwYWIxMTg3ZjU3ODUiLCJvaWQiOiJwZXJwc192ZWN0b3ItMSIsIm9yZGVyIjp7ImNsaWVudE9yZGVySWQiOiJ2ZWN0b3Itb3JkZXItMSIsImxldmVyYWdlIjozLCJtYXJrZXQiOiJCVEMtVVNEIiwicG9zdE9ubHkiOnRydWUsInByaWNlIjoiNjUwMDAuNSIsInF0eSI6IjEiLCJyZWR1Y2VPbmx5IjpmYWxzZSwic2lkZSI6IkJVWSIsInRpbWVJbkZvcmNlIjoiR1RUIiwidHlwZSI6IkxJTUlUIn0sInRpZCI6IjExMTExMTExLTIyMjItNDMzMy04NDQ0LTU1NTU1NTU1NTU1NSIsInYiOjF9.UA0-yU21dh7MRiq63gK6531EQaItG7aziywU8oSi5So",
+      "code": "token_bad_signature"
+    },
+    {
+      "name": "bad mac",
+      "token": "nxps1.eyJhY2N0IjoyLCJhaWQiOiJhZ2VudC12ZWN0b3ItMSIsImV4cCI6MTcwMDAwMDA2MCwiaWF0IjoxNzAwMDAwMDAwLCJuZXQiOiJ0ZXN0bmV0Iiwib2giOiIweDlhYzRkZWYxNjMxNmFlNzBkNjlkYmM2Yjc0ZDkyMmY2MzI3MWJkMjMzZGVlYjllMWFiMGEwYWIxMTg3ZjU3ODUiLCJvaWQiOiJwZXJwc192ZWN0b3ItMSIsIm9yZGVyIjp7ImNsaWVudE9yZGVySWQiOiJ2ZWN0b3Itb3JkZXItMSIsImxldmVyYWdlIjozLCJtYXJrZXQiOiJCVEMtVVNEIiwicG9zdE9ubHkiOnRydWUsInByaWNlIjoiNjUwMDAuNSIsInF0eSI6IjAuMDEiLCJyZWR1Y2VPbmx5IjpmYWxzZSwic2lkZSI6IkJVWSIsInRpbWVJbkZvcmNlIjoiR1RUIiwidHlwZSI6IkxJTUlUIn0sInRpZCI6IjExMTExMTExLTIyMjItNDMzMy04NDQ0LTU1NTU1NTU1NTU1NSIsInYiOjF9.eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHg",
+      "code": "token_bad_signature"
+    },
+    {
+      "name": "wrong prefix",
+      "token": "nxps2.eyJhY2N0IjoyLCJhaWQiOiJhZ2VudC12ZWN0b3ItMSIsImV4cCI6MTcwMDAwMDA2MCwiaWF0IjoxNzAwMDAwMDAwLCJuZXQiOiJ0ZXN0bmV0Iiwib2giOiIweDlhYzRkZWYxNjMxNmFlNzBkNjlkYmM2Yjc0ZDkyMmY2MzI3MWJkMjMzZGVlYjllMWFiMGEwYWIxMTg3ZjU3ODUiLCJvaWQiOiJwZXJwc192ZWN0b3ItMSIsIm9yZGVyIjp7ImNsaWVudE9yZGVySWQiOiJ2ZWN0b3Itb3JkZXItMSIsImxldmVyYWdlIjozLCJtYXJrZXQiOiJCVEMtVVNEIiwicG9zdE9ubHkiOnRydWUsInByaWNlIjoiNjUwMDAuNSIsInF0eSI6IjAuMDEiLCJyZWR1Y2VPbmx5IjpmYWxzZSwic2lkZSI6IkJVWSIsInRpbWVJbkZvcmNlIjoiR1RUIiwidHlwZSI6IkxJTUlUIn0sInRpZCI6IjExMTExMTExLTIyMjItNDMzMy04NDQ0LTU1NTU1NTU1NTU1NSIsInYiOjF9.UA0-yU21dh7MRiq63gK6531EQaItG7aziywU8oSi5So",
+      "code": "token_malformed"
+    },
+    {
+      "name": "wrong secret",
+      "token": "nxps1.eyJhY2N0IjoyLCJhaWQiOiJhZ2VudC12ZWN0b3ItMSIsImV4cCI6MTcwMDAwMDA2MCwiaWF0IjoxNzAwMDAwMDAwLCJuZXQiOiJ0ZXN0bmV0Iiwib2giOiIweDlhYzRkZWYxNjMxNmFlNzBkNjlkYmM2Yjc0ZDkyMmY2MzI3MWJkMjMzZGVlYjllMWFiMGEwYWIxMTg3ZjU3ODUiLCJvaWQiOiJwZXJwc192ZWN0b3ItMSIsIm9yZGVyIjp7ImNsaWVudE9yZGVySWQiOiJ2ZWN0b3Itb3JkZXItMSIsImxldmVyYWdlIjozLCJtYXJrZXQiOiJCVEMtVVNEIiwicG9zdE9ubHkiOnRydWUsInByaWNlIjoiNjUwMDAuNSIsInF0eSI6IjAuMDEiLCJyZWR1Y2VPbmx5IjpmYWxzZSwic2lkZSI6IkJVWSIsInRpbWVJbkZvcmNlIjoiR1RUIiwidHlwZSI6IkxJTUlUIn0sInRpZCI6IjExMTExMTExLTIyMjItNDMzMy04NDQ0LTU1NTU1NTU1NTU1NSIsInYiOjF9.Mv6374DFNA0SpaQ8YALKpmc-6MscDMoYj6vepSVffls",
+      "code": "token_bad_signature"
+    },
+    {
+      "name": "expired",
+      "token": "nxps1.eyJhY2N0IjoyLCJhaWQiOiJhZ2VudC12ZWN0b3ItMSIsImV4cCI6MTcwMDAwMDA2MCwiaWF0IjoxNzAwMDAwMDAwLCJuZXQiOiJ0ZXN0bmV0Iiwib2giOiIweDlhYzRkZWYxNjMxNmFlNzBkNjlkYmM2Yjc0ZDkyMmY2MzI3MWJkMjMzZGVlYjllMWFiMGEwYWIxMTg3ZjU3ODUiLCJvaWQiOiJwZXJwc192ZWN0b3ItMSIsIm9yZGVyIjp7ImNsaWVudE9yZGVySWQiOiJ2ZWN0b3Itb3JkZXItMSIsImxldmVyYWdlIjozLCJtYXJrZXQiOiJCVEMtVVNEIiwicG9zdE9ubHkiOnRydWUsInByaWNlIjoiNjUwMDAuNSIsInF0eSI6IjAuMDEiLCJyZWR1Y2VPbmx5IjpmYWxzZSwic2lkZSI6IkJVWSIsInRpbWVJbkZvcmNlIjoiR1RUIiwidHlwZSI6IkxJTUlUIn0sInRpZCI6IjExMTExMTExLTIyMjItNDMzMy04NDQ0LTU1NTU1NTU1NTU1NSIsInYiOjF9.UA0-yU21dh7MRiq63gK6531EQaItG7aziywU8oSi5So",
+      "verifyAt": 1700000060,
+      "code": "token_expired"
+    },
+    {
+      "name": "order hash mismatch",
+      "token": "nxps1.eyJhY2N0IjoyLCJhaWQiOiJhZ2VudC12ZWN0b3ItMSIsImV4cCI6MTcwMDAwMDA2MCwiaWF0IjoxNzAwMDAwMDAwLCJuZXQiOiJ0ZXN0bmV0Iiwib2giOiIweDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAiLCJvaWQiOiJwZXJwc192ZWN0b3ItMSIsIm9yZGVyIjp7ImNsaWVudE9yZGVySWQiOiJ2ZWN0b3Itb3JkZXItMSIsImxldmVyYWdlIjozLCJtYXJrZXQiOiJCVEMtVVNEIiwicG9zdE9ubHkiOnRydWUsInByaWNlIjoiNjUwMDAuNSIsInF0eSI6IjAuMDEiLCJyZWR1Y2VPbmx5IjpmYWxzZSwic2lkZSI6IkJVWSIsInRpbWVJbkZvcmNlIjoiR1RUIiwidHlwZSI6IkxJTUlUIn0sInRpZCI6IjExMTExMTExLTIyMjItNDMzMy04NDQ0LTU1NTU1NTU1NTU1NSIsInYiOjF9.D3pKP69Sr8GPSjaqZykH4Vlx3aDWfIlRlrxcSaat8Ug",
+      "code": "token_order_mismatch"
+    }
+  ]
+}

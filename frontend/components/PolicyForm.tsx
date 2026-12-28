@@ -5,6 +5,7 @@ import {
   Copy,
   Database,
   Gauge,
+  KeyRound,
   Loader2,
   RotateCcw,
   ShieldCheck,
@@ -26,6 +27,7 @@ import {useAppSnapshot} from "@/hooks/useAppSnapshot";
 import {userFacingPaymentError} from "@/lib/user-errors";
 import {PlanSubscriptionCard} from "@/components/PlanSubscriptionCard";
 import {PolicySimulationPanel} from "@/components/PolicySimulationPanel";
+import {ConnectWalletGate} from "@/components/ConnectWalletGate";
 
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 
@@ -107,6 +109,7 @@ export function PolicyForm({
   const [cooldownSeconds, setCooldownSeconds] = useState("0");
   const [expiresAt, setExpiresAt] = useState("");
   const [requireOnchainPolicy, setRequireOnchainPolicy] = useState(false);
+  const [requireEnvelope, setRequireEnvelope] = useState(false);
   const [contractAllowlist, setContractAllowlist] = useState("");
   const [recipientAllowlist, setRecipientAllowlist] = useState("");
   const [serviceAllowlist, setServiceAllowlist] = useState("");
@@ -166,6 +169,7 @@ export function PolicyForm({
       cooldownSeconds !== String(selectedAgent.policy.v2?.cooldownSeconds ?? 0) ||
       expiresAt !== toDateTimeLocal(selectedAgent.policy.v2?.expiresAt) ||
       requireOnchainPolicy !== Boolean(selectedAgent.policy.v2?.requireOnchainPolicy) ||
+      requireEnvelope !== Boolean(selectedAgent.policy.v2?.requireEnvelope) ||
       listKey(contractAllowlist) !== listKey(selectedAgent.policy.contractAllowlist.join("\n")) ||
       listKey(recipientAllowlist) !== listKey(selectedAgent.policy.recipientAllowlist.join("\n")) ||
       listKey(serviceAllowlist) !== listKey((selectedAgent.policy.v2?.serviceAllowlist ?? []).join("\n"))
@@ -192,6 +196,7 @@ export function PolicyForm({
     setCooldownSeconds(String(selectedAgent.policy.v2?.cooldownSeconds ?? 0));
     setExpiresAt(toDateTimeLocal(selectedAgent.policy.v2?.expiresAt));
     setRequireOnchainPolicy(Boolean(selectedAgent.policy.v2?.requireOnchainPolicy));
+    setRequireEnvelope(Boolean(selectedAgent.policy.v2?.requireEnvelope));
     setContractAllowlist(selectedAgent.policy.contractAllowlist.join("\n"));
     setRecipientAllowlist(selectedAgent.policy.recipientAllowlist.join("\n"));
     setServiceAllowlist((selectedAgent.policy.v2?.serviceAllowlist ?? []).join("\n"));
@@ -239,6 +244,7 @@ export function PolicyForm({
     setCooldownSeconds(String(selectedAgent.policy.v2?.cooldownSeconds ?? 0));
     setExpiresAt(toDateTimeLocal(selectedAgent.policy.v2?.expiresAt));
     setRequireOnchainPolicy(Boolean(selectedAgent.policy.v2?.requireOnchainPolicy));
+    setRequireEnvelope(Boolean(selectedAgent.policy.v2?.requireEnvelope));
     setContractAllowlist(selectedAgent.policy.contractAllowlist.join("\n"));
     setRecipientAllowlist(selectedAgent.policy.recipientAllowlist.join("\n"));
     setServiceAllowlist((selectedAgent.policy.v2?.serviceAllowlist ?? []).join("\n"));
@@ -256,11 +262,12 @@ export function PolicyForm({
     if (cooldownSeconds !== String(p.v2?.cooldownSeconds ?? 0)) out.push(`Cooldown ${formatDuration(Number(p.v2?.cooldownSeconds ?? 0))} → ${formatDuration(Number(cooldownSeconds || 0))}`);
     if (expiresAt !== toDateTimeLocal(p.v2?.expiresAt)) out.push(`Expiry → ${expiresAt ? expiryLabel(expiresAt) : "none"}`);
     if (requireOnchainPolicy !== Boolean(p.v2?.requireOnchainPolicy)) out.push(requireOnchainPolicy ? "now requires on-chain" : "on-chain no longer required");
+    if (requireEnvelope !== Boolean(p.v2?.requireEnvelope)) out.push(requireEnvelope ? "now requires signed envelopes" : "signed envelopes no longer required");
     if (listKey(contractAllowlist) !== listKey(p.contractAllowlist.join("\n"))) out.push(`Contracts ${p.contractAllowlist.length} → ${contractItems.length}`);
     if (listKey(recipientAllowlist) !== listKey(p.recipientAllowlist.join("\n"))) out.push(`Recipients ${p.recipientAllowlist.length} → ${recipientItems.length}`);
     if (listKey(serviceAllowlist) !== listKey((p.v2?.serviceAllowlist ?? []).join("\n"))) out.push(`Services ${(p.v2?.serviceAllowlist ?? []).length} → ${serviceItems.length}`);
     return out;
-  }, [selectedAgent, dailyLimit, transactionCap, weeklyLimit, monthlyLimit, maxUnitsPerRequest, cooldownSeconds, expiresAt, requireOnchainPolicy, contractAllowlist, recipientAllowlist, serviceAllowlist, contractItems.length, recipientItems.length, serviceItems.length]);
+  }, [selectedAgent, dailyLimit, transactionCap, weeklyLimit, monthlyLimit, maxUnitsPerRequest, cooldownSeconds, expiresAt, requireOnchainPolicy, requireEnvelope, contractAllowlist, recipientAllowlist, serviceAllowlist, contractItems.length, recipientItems.length, serviceItems.length]);
 
   const onchainFootgun = requireOnchainPolicy && Boolean(selectedAgent) && !selectedChainWallet?.address;
   const expired = Boolean(expiresAt && new Date(expiresAt).getTime() <= Date.now());
@@ -287,7 +294,9 @@ export function PolicyForm({
             contractAllowlist: contractItems,
             recipientAllowlist: recipientItems,
             chainId: selectedChainId,
-            policyV2: v2,
+            // Each agent keeps its own envelope requirement: copying must not
+            // lock out an agent that has no signed mandate.
+            policyV2: {...v2, requireEnvelope: Boolean(agent.policy.v2?.requireEnvelope)},
             txHash: null
           })
         )
@@ -346,7 +355,8 @@ export function PolicyForm({
         expiresAt,
         serviceAllowlist: serviceItems,
         previousServiceAllowlist: selectedAgent.policy.v2?.serviceAllowlist ?? [],
-        requireOnchainPolicy
+        requireOnchainPolicy,
+        requireEnvelope
       });
       const policyAgent = isBotPolicy
         ? await apiPost<AppSnapshot["agents"][number]>("/api/agents/external-eoa", {
@@ -867,6 +877,19 @@ export function PolicyForm({
                 </span>
                 <Toggle checked={requireOnchainPolicy} onChange={setRequireOnchainPolicy} disabled={!hasPremiumAutomation} />
               </div>
+              {!isBotPolicy ? (
+                <div className="flex items-start justify-between gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-3">
+                  <span>
+                    <span className="flex items-center gap-2 text-sm font-medium text-white">
+                      <KeyRound size={15} className="text-orchid" /> Require signed spend envelopes
+                    </span>
+                    <span className="mt-1 block text-xs leading-5 text-slate-500">
+                      Every payment by this agent must be signed by its registered agent key under a mandate you signed. Set up the key and mandate under Agent identity first, or this agent cannot pay.
+                    </span>
+                  </span>
+                  <Toggle checked={requireEnvelope} onChange={setRequireEnvelope} />
+                </div>
+              ) : null}
             </div>
           </section>
 
@@ -920,6 +943,7 @@ export function PolicyForm({
               {serviceItems.length > 0 ? <><Dot /><span><b className="text-white">{serviceItems.length}</b> services</span></> : null}
               {expiresAt ? <><Dot /><span>expires {expiryLabel(expiresAt)}</span></> : null}
               {requireOnchainPolicy ? <><Dot /><span className="text-orchid">on-chain required</span></> : null}
+              {requireEnvelope ? <><Dot /><span className="text-orchid">envelopes required</span></> : null}
               <Dot />
               <span className="text-slate-500">{selectedDeployment ? `On-chain on ${chainLabel(selectedChainId)}` : "App-level save"}</span>
             </div>
@@ -931,15 +955,17 @@ export function PolicyForm({
               <RotateCcw size={15} /> Reset
             </button>
           ) : null}
-          <button
-            type="button"
-            onClick={() => void savePolicy()}
-            className="action-button"
-            disabled={!isConnected || !selectedAgent || saving || !canSave || (Boolean(selectedAgent?.address) && !policyChainReady)}
-          >
-            {saving ? <Loader2 size={16} className="animate-spin" /> : null}
-            {saveLabel}
-          </button>
+<ConnectWalletGate className="action-button">
+            <button
+              type="button"
+              onClick={() => void savePolicy()}
+              className="action-button"
+              disabled={!isConnected || !selectedAgent || saving || !canSave || (Boolean(selectedAgent?.address) && !policyChainReady)}
+            >
+              {saving ? <Loader2 size={16} className="animate-spin" /> : null}
+              {saveLabel}
+            </button>
+</ConnectWalletGate>
         </div>
       </div>
     </div>
@@ -1064,7 +1090,7 @@ function SummaryMetric({
         : "text-white";
   return (
     <div className="surface px-3 py-2.5">
-      <p className="text-xs uppercase tracking-wider text-slate-400">{label}</p>
+      <p className="text-[13px] text-slate-400">{label}</p>
       <p className={`mt-1 truncate text-[15px] font-semibold ${mono ? "font-mono text-xs" : ""} ${valueClass}`}>{value}</p>
     </div>
   );
@@ -1386,6 +1412,7 @@ function policyV2Payload(input: {
   serviceAllowlist: string[];
   previousServiceAllowlist?: string[];
   requireOnchainPolicy: boolean;
+  requireEnvelope?: boolean;
 }) {
   return {
     weeklyLimitUsdc: Number(input.weeklyLimit || 0),
@@ -1395,7 +1422,8 @@ function policyV2Payload(input: {
     expiresAt: input.expiresAt ? new Date(input.expiresAt).toISOString() : null,
     serviceAllowlist: input.serviceAllowlist,
     previousServiceAllowlist: input.previousServiceAllowlist,
-    requireOnchainPolicy: input.requireOnchainPolicy
+    requireOnchainPolicy: input.requireOnchainPolicy,
+    requireEnvelope: Boolean(input.requireEnvelope)
   };
 }
 

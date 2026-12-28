@@ -55,6 +55,7 @@ export function createPaymentRequirements(config: NexoraX402Config): PaymentRequ
       version: botchain ? "1" : "2",
       x402Version,
       ...config.extra,
+      ...(config.requireEnvelope ? {requireEnvelope: true} : {}),
       ...settlementExtra
     }
   };

@@ -26,20 +26,21 @@ export class NexoraX402Client {
     return this.request<SupportedResponse>("/api/x402/supported", {method: "GET"});
   }
 
-  verify(paymentPayload: X402PaymentPayload, paymentRequirements: PaymentRequirements) {
+  // `envelope` is the agent's X-Nexora-Envelope header value, forwarded as is.
+  verify(paymentPayload: X402PaymentPayload, paymentRequirements: PaymentRequirements, envelope?: string | null) {
     return this.request<VerifyResponse>("/api/x402/verify", {
       method: "POST",
-      body: JSON.stringify({paymentPayload, paymentRequirements})
+      body: JSON.stringify({paymentPayload, paymentRequirements, ...(envelope ? {envelope} : {})})
     });
   }
 
-  settle(paymentPayload: X402PaymentPayload, paymentRequirements: PaymentRequirements) {
+  settle(paymentPayload: X402PaymentPayload, paymentRequirements: PaymentRequirements, envelope?: string | null) {
     // Nexora Marketplace owns `/api/x402/settle` and expects an
     // authorizationId. The facilitator has a deliberately distinct internal
     // endpoint so SDK calls cannot be misrouted by hosting rewrites.
     return this.request<SettleResponse>("/api/x402/facilitator-settle", {
       method: "POST",
-      body: JSON.stringify({paymentPayload, paymentRequirements})
+      body: JSON.stringify({paymentPayload, paymentRequirements, ...(envelope ? {envelope} : {})})
     });
   }
 

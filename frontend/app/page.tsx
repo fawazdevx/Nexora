@@ -116,7 +116,6 @@ export default function HomePage() {
   };
 
   const actionQueue = [
-    {label: recommendedAction.label, copy: recommendedAction.copy, onClick: runRecommendedAction, icon: Gauge, primary: true},
     {label: "Check agents", copy: `${readyAgents}/${agents.length} wallets ready for policy-gated payments.`, onClick: () => navigateTo("/agents"), icon: WalletCards},
     {label: "Open receipts", copy: `${recentReceipts.length} recent payment receipt${recentReceipts.length === 1 ? "" : "s"} available.`, onClick: () => navigateTo("/payments"), icon: ReceiptText}
   ];
@@ -175,40 +174,26 @@ export default function HomePage() {
         <div className="aurora pointer-events-none absolute inset-0 opacity-50" />
         <div className="relative grid gap-0 lg:grid-cols-[1fr_390px]">
           <div className="p-6 md:p-8">
-            <div className="mb-6 flex flex-wrap gap-2.5">
-              <span className="status-pill border-plasma/25 bg-plasma/10 text-violet-100">
-                <Bot size={14} />
-                Agent finance
-              </span>
-              <span className="status-pill border-white/[0.12] bg-white/[0.04] text-slate-200">
-                <RadioTower size={14} />
-                Arc testnet
-              </span>
-              <span className="status-pill border-mint/25 bg-mint/10 text-mint">
-                <CircleDollarSign size={14} />
-                USDC native
-              </span>
-            </div>
-            <p className="section-kicker">Control center</p>
-            <h2 className="mt-4 max-w-4xl text-[clamp(2.35rem,4.5vw,4.1rem)] font-semibold leading-[0.98] tracking-[-0.055em] text-white">
-              Manage agent wallets, paid APIs, escrow, and USDC activity from one place.
+            <p className="section-kicker page-kicker">Control center</p>
+            <h2 className="mt-3 max-w-3xl text-[clamp(2rem,3.2vw,3rem)] font-semibold leading-[1.05] tracking-[-0.04em] text-white" style={{textWrap: "balance"}}>
+              Agent wallets, paid APIs, escrow and USDC activity in one place.
             </h2>
             <p className="muted-copy mt-5 max-w-2xl">
               {isConnected ? (
                 <>Signed in as <b className="font-semibold text-white"><ArcNameLabel address={address} fallback={shortAddress(address)} /></b>. Review policy status, payment receipts, paid services, and treasury-linked activity.</>
               ) : (
-                "Connect your wallet to create an agent wallet, publish or buy paid APIs, use escrow, and track USDC activity."
+                "Connect your wallet to create an agent wallet, pay for APIs under policy, use escrow, and track USDC activity."
               )}
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
-              <button onClick={createAgentWallet} className="action-button" disabled={!walletReady || creating}>
-                {creating ? <Loader2 size={17} className="animate-spin" /> : <Bot size={17} />}
-                {creating ? "Creating wallet…" : walletReady ? "Create agent wallet" : "Connect wallet first"}
+              <button type="button" onClick={createAgentWallet} className="action-button" disabled={creating} aria-busy={creating || undefined}>
+                {creating ? <Loader2 size={17} className="animate-spin" aria-hidden="true" /> : <Bot size={17} aria-hidden="true" />}
+                {creating ? "Creating wallet…" : walletReady ? "Create agent wallet" : "Connect wallet"}
               </button>
-              <button onClick={() => navigateTo("/earn")} className="secondary-button"><Sparkles size={17} /> Save and earn</button>
-              <button onClick={() => navigateTo("/settings/policies")} className="secondary-button"><ShieldCheck size={17} /> Spending rules</button>
+              <button type="button" onClick={() => navigateTo("/settings/policies")} className="secondary-button"><ShieldCheck size={17} aria-hidden="true" /> Spending rules</button>
+              <button type="button" onClick={() => navigateTo("/earn")} className="secondary-button"><Sparkles size={17} aria-hidden="true" /> Save and earn</button>
             </div>
-            <div className="mt-8 grid max-w-4xl gap-3 sm:grid-cols-4">
+            <div className="mt-8 grid max-w-4xl grid-cols-2 gap-3 md:grid-cols-4">
               <StatMetric variant="panel" label="Agent wallets" value={readyAgents} suffix={`/${agents.length}`} loading={loading} icon={WalletCards} />
               <StatMetric variant="panel" label="USDC volume" value={settledVolume} prefix="$" decimals={2} loading={loading} icon={CircleDollarSign} accent />
               <StatMetric variant="panel" label="Policies" value={policySaves} loading={loading} icon={ShieldCheck} />
@@ -216,30 +201,30 @@ export default function HomePage() {
             </div>
           </div>
           <div className="relative border-t border-white/[0.1] bg-black/20 p-6 backdrop-blur-sm md:p-8 lg:border-l lg:border-t-0">
-            <div className="mb-5 flex items-center justify-between">
-              <p className="text-sm font-bold text-white">System readiness</p>
-              <Activity size={19} className="text-plasma" />
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-white">System readiness</h3>
+              <Activity size={18} className="text-plasma" aria-hidden="true" />
             </div>
-            <div className="space-y-2.5">
+            <dl className="divide-y divide-white/[0.07] rounded-lg border border-white/[0.08] bg-white/[0.02]">
               {readiness.map(({label, tone}) => (
-                <div key={label} className="flex items-center justify-between rounded-xl border border-white/[0.1] bg-gradient-to-br from-white/[0.06] to-white/[0.03] px-4 py-3.5 text-sm backdrop-blur-sm transition-all duration-200 hover:border-white/[0.14] hover:bg-white/[0.08]">
-                  <span className="font-medium text-slate-400">{label}</span>
-                  <span className={`flex items-center gap-2 font-bold ${tone.text}`}>
+                <div key={label} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                  <dt className="text-slate-400">{label}</dt>
+                  <dd className={`flex items-center gap-2 font-semibold ${tone.text}`}>
                     <StatusDot tone={tone.kind} />
                     {tone.value}
-                  </span>
+                  </dd>
                 </div>
               ))}
-            </div>
-            <div className="mt-6 rounded-xl border border-plasma/25 bg-plasma/10 p-5">
-              <div className="flex items-center gap-2 text-sm font-bold text-white">
-                <Gauge size={17} className="text-plasma" />
+            </dl>
+            <div className="mt-5 rounded-lg border border-plasma/25 bg-plasma/[0.08] p-4">
+              <p className="flex items-center gap-2 text-sm font-semibold text-white">
+                <Gauge size={16} className="text-plasma" aria-hidden="true" />
                 Recommended next step
-              </div>
-              <p className="mt-3 text-sm leading-6 text-slate-300/90">{recommendedAction.copy}</p>
-              <button className="secondary-button mt-4 min-h-10 px-4 py-2 text-sm" onClick={runRecommendedAction}>
+              </p>
+              <p className="mt-2 text-sm leading-6 text-slate-300/90">{recommendedAction.copy}</p>
+              <button type="button" className="secondary-button mt-3 min-h-10 px-4 py-2 text-sm" onClick={runRecommendedAction}>
                 {recommendedAction.label}
-                <ArrowRight size={15} />
+                <ArrowRight size={15} aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -248,10 +233,10 @@ export default function HomePage() {
 
       <section className="panel flex flex-col gap-4 p-4 md:flex-row md:items-center md:justify-between md:p-5">
         <div className="min-w-0">
-          <p className="section-kicker">Next action</p>
-          <h3 className="mt-2 text-xl font-semibold text-white">Operator queue</h3>
+          <h3 className="text-lg font-semibold text-white">Operator queue</h3>
+          <p className="mt-1 text-sm text-slate-400">What to check today.</p>
         </div>
-        <div className="grid w-full gap-3 md:w-auto md:flex md:min-w-[68%]">
+        <div className="grid w-full gap-3 sm:grid-cols-2 md:w-auto md:min-w-[60%]">
           {actionQueue.map((action) => {
             const Icon = action.icon;
             return (
@@ -259,10 +244,10 @@ export default function HomePage() {
                 key={action.label}
                 type="button"
                 onClick={action.onClick}
-                className={`surface group flex min-w-0 flex-1 items-center justify-between gap-4 px-4 py-3 text-left ${action.primary ? "border-mint/25 bg-mint/10" : ""}`}
+                className="surface group flex min-w-0 flex-1 items-center justify-between gap-4 px-4 py-3 text-left hover:border-white/[0.16]"
               >
                 <span className="flex min-w-0 items-center gap-3">
-                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border ${action.primary ? "border-mint/25 bg-mint/10 text-mint" : "border-white/[0.1] bg-white/[0.04] text-orchid"}`}>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.04] text-orchid">
                     <Icon size={18} />
                   </span>
                   <span className="min-w-0">
@@ -278,7 +263,7 @@ export default function HomePage() {
       </section>
 
       <section className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
-        <div className="panel">
+        <div className="panel flex flex-col">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="section-kicker">Agent readiness</p>
@@ -319,14 +304,15 @@ export default function HomePage() {
               ) : null}
             </>
           ) : (
-            <div className="surface flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="font-semibold text-white">No agent wallet yet</p>
-                <p className="mt-1 text-sm text-slate-400">Create an agent wallet before buying services or saving spending policy.</p>
-              </div>
-              <button type="button" onClick={createAgentWallet} className="action-button" disabled={!walletReady || creating}>
-                {creating ? <Loader2 size={16} className="animate-spin" /> : <Bot size={16} />}
-                {walletReady ? "Create agent" : "Connect wallet first"}
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-white/[0.12] px-6 py-10 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.04] text-orchid">
+                <Bot size={20} aria-hidden="true" />
+              </span>
+              <p className="font-semibold text-white">No agent wallet yet</p>
+              <p className="max-w-sm text-sm leading-6 text-slate-400">Create an agent wallet, then give it a spending policy before it pays for anything.</p>
+              <button type="button" onClick={createAgentWallet} className="action-button mt-1" disabled={creating} aria-busy={creating || undefined}>
+                {creating ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Bot size={16} aria-hidden="true" />}
+                {walletReady ? "Create agent wallet" : "Connect wallet"}
               </button>
             </div>
           )}
@@ -372,7 +358,7 @@ export default function HomePage() {
           </div>
           <span className="text-sm font-semibold text-slate-500">{earnActions} Save/Earn actions</span>
         </div>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {mainAreas.map((item) => {
             const Icon = item.icon;
             const highlighted = item.href === recommendedAction.href;
@@ -380,7 +366,7 @@ export default function HomePage() {
               <button
                 key={item.href}
                 onClick={() => navigateTo(item.href)}
-                className={`${highlighted ? "bento-feature md:col-span-2" : "panel"} group flex w-full items-start justify-between gap-4 text-left`}
+                className={`panel group flex w-full items-start justify-between gap-4 text-left hover:border-white/[0.14] ${highlighted ? "border-mint/25" : ""}`}
               >
                 <div className="flex min-w-0 items-start gap-4">
                   <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-colors duration-200 ${highlighted ? "border-mint/25 bg-mint/10 text-mint" : "border-white/[0.1] bg-white/[0.04] text-orchid group-hover:text-white"}`}>
@@ -461,7 +447,7 @@ export default function HomePage() {
               })}
             </ol>
           ) : (
-            <p className="surface p-5 text-sm font-medium text-slate-400">No payment activity yet. Paid x402 requests from your agents will create the first receipt.</p>
+            <p className="rounded-lg border border-dashed border-white/[0.12] p-5 text-sm text-slate-400">No payments yet. The first paid x402 request from one of your agents creates a receipt here.</p>
           )}
         </div>
 
@@ -499,7 +485,6 @@ function StatusDot({tone}: {tone: "good" | "warn" | "bad"}) {
   const color = tone === "good" ? "bg-mint" : tone === "warn" ? "bg-amber" : "bg-magenta";
   return (
     <span className="relative flex h-2 w-2">
-      {tone === "good" ? <span className={`absolute inline-flex h-full w-full animate-ping rounded-full ${color} opacity-75`} /> : null}
       <span className={`relative inline-flex h-2 w-2 rounded-full ${color}`} />
     </span>
   );
@@ -585,7 +570,7 @@ function AgentReadinessCard({agent, payments}: {agent: Agent; payments: Payment[
 function ReceiptMeta({label, value}: {label: string; value: string}) {
   return (
     <div className="rounded-lg border border-white/[0.08] bg-white/[0.035] px-3 py-2">
-      <p className="uppercase tracking-[0.12em] text-slate-600">{label}</p>
+      <p className="text-slate-500">{label}</p>
       <p className="mt-1 truncate font-semibold text-slate-200">{value}</p>
     </div>
   );

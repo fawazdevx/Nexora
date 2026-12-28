@@ -228,6 +228,26 @@ export const config = {
     swapFeeRecipient: process.env.NEXORA_SWAP_FEE_RECIPIENT ?? process.env.VITE_SWAP_FEE_RECIPIENT ?? "",
     hostedUsageRetention: normalizeBoundedInteger(process.env.NEXORA_HOSTED_USAGE_RETENTION, 1_000, 100, 10_000)
   },
+  // Agent trading on Extended (docs/perps-agent-trading.md). Read at call time
+  // so tests and operators can change them without a restart of the module.
+  perps: {
+    // Extended testnet runs on Starknet Sepolia. Mainnet policies stay
+    // disabled unless NEXORA_PERPS_MAINNET_ENABLED=true.
+    get mainnetEnabled() {
+      return (process.env.NEXORA_PERPS_MAINNET_ENABLED ?? "false").toLowerCase() === "true";
+    },
+    // Shared HMAC secret between Nexora and the operator's perps signer. It
+    // authorizes one approved order at a time; it is not a trading key.
+    get signerSecret() {
+      return process.env.NEXORA_PERPS_SIGNER_SECRET ?? "";
+    },
+    get signerTokenTtlSeconds() {
+      return normalizeBoundedInteger(process.env.NEXORA_PERPS_SIGNER_TOKEN_TTL_SECONDS, 60, 10, 300);
+    },
+    get approvalTtlSeconds() {
+      return normalizeBoundedInteger(process.env.NEXORA_PERPS_APPROVAL_TTL_SECONDS, 900, 60, 86_400);
+    }
+  },
   security: {
     authSecret: process.env.NEXORA_AUTH_SECRET ?? process.env.AUTH_SECRET ?? "nexora-local-dev-secret",
     // Signed wallet auth is enforced by default. Only an explicit

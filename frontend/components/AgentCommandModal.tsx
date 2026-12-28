@@ -11,6 +11,7 @@ import {shortAddress} from "@/lib/arc";
 import {writeAgentPolicy} from "@/lib/contracts";
 import {useAppSnapshot} from "@/hooks/useAppSnapshot";
 import {userFacingPaymentError} from "@/lib/user-errors";
+import {ConnectWalletGate} from "@/components/ConnectWalletGate";
 
 type Agent = AppSnapshot["agents"][number];
 type Service = AppSnapshot["services"][number];
@@ -251,10 +252,12 @@ export function AgentCommandModal({open, selectedAgentId, onClose, onSelectAgent
                 <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Prepare policy and automation changes from a prompt, then review before saving.</p>
               </div>
               <div className="flex items-center gap-2">
-                <button type="button" className="action-button" onClick={buildPlan} disabled={!isConnected || agents.length === 0}>
-                  <Wand2 size={16} />
-                  Parse
-                </button>
+                <ConnectWalletGate className="action-button">
+                  <button type="button" className="action-button" onClick={buildPlan} disabled={!isConnected || agents.length === 0}>
+                    <Wand2 size={16} />
+                    Parse
+                  </button>
+                </ConnectWalletGate>
                 <button type="button" className="secondary-button min-h-10 px-3 py-2" onClick={onClose} aria-label="Close command agent">
                   <X size={16} />
                 </button>
@@ -563,7 +566,7 @@ function DiffRow({label, before, after}: {label: string; before: string; after: 
   const changed = before !== after;
   return (
     <div className={`surface p-3 ${changed ? "border-mint/20 bg-mint/[0.06]" : ""}`}>
-      <p className="text-xs uppercase tracking-[0.14em] text-slate-500">{label}</p>
+      <p className="text-[13px] text-slate-400">{label}</p>
       <p className="mt-2 text-sm text-slate-400">{before}</p>
       <p className={changed ? "mt-1 font-semibold text-mint" : "mt-1 font-semibold text-white"}>{after}</p>
     </div>

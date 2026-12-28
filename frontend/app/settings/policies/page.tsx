@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import {useAccount} from "wagmi";
 import {PolicyForm} from "@/components/PolicyForm";
+import {AgentIdentityPanel} from "@/components/AgentIdentityPanel";
 import {PageHeader} from "@/components/PageHeader";
 import {StatMetric} from "@/components/StatMetric";
 import {AgentAvatar} from "@/components/AgentAvatar";
@@ -128,7 +129,7 @@ export default function PoliciesPage() {
         onClose={() => setCommandOpen(false)}
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatMetric variant="panel" icon={ShieldCheck} label="Active controls" value={activePolicies.length} loading={snapshot.isLoading} accent />
         <StatMetric variant="panel" icon={Gauge} label="On-chain enforced" value={onchainPolicies.length} loading={snapshot.isLoading} />
         <StatMetric variant="panel" icon={Bot} label="Agents" value={managedAgents.length} loading={snapshot.isLoading} />
@@ -163,7 +164,7 @@ export default function PoliciesPage() {
           </div>
 
           <div className="flex flex-wrap gap-1.5">
-            <span className="mr-0.5 inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.14em] text-slate-500">
+            <span className="mr-0.5 inline-flex items-center gap-1 text-xs text-slate-500">
               <Filter size={11} />
             </span>
             {([
@@ -283,6 +284,10 @@ export default function PoliciesPage() {
               />
             )}
           </div>
+
+          {selectedAgent && selectedAgent.walletKind !== "external_eoa" ? (
+            <AgentIdentityPanel agentId={selectedAgent.id} operatorAddress={selectedAgent.operatorAddress} />
+          ) : null}
         </section>
       </div>
     </div>
