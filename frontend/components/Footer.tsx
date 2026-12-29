@@ -1,47 +1,12 @@
 import {useEffect, useState} from "react";
-import {ArrowRight, Code2, GitFork, Mail} from "lucide-react";
+import {GitFork, Mail} from "lucide-react";
+import {homeItem, navGroups, primaryNav} from "@/lib/data";
 import {navigateTo} from "@/lib/router";
 import {apiGet} from "@/lib/api";
 
-type FooterLink = {label: string; href: string};
-
-const linkGroups: Array<{title: string; links: FooterLink[]}> = [
-  {
-    title: "Product",
-    links: [
-      {label: "Agents", href: "/agents"},
-      {label: "Swap", href: "/swap"},
-      {label: "Save / Earn", href: "/earn"}
-    ]
-  },
-  {
-    title: "Developers",
-    links: [
-      {label: "API Docs", href: "/docs/api"},
-      {label: "x402 Playground", href: "/x402/playground"},
-      {label: "Builder Directory", href: "/builders"},
-      {label: "Developer Console", href: "/developer"},
-      {label: "Revenue", href: "/revenue"}
-    ]
-  },
-  {
-    title: "Network",
-    links: [
-      {label: "Gateway", href: "/gateway"},
-      {label: "Payments", href: "/payments"},
-      {label: "Escrow", href: "/escrow"},
-      {label: "Identity", href: "/identity"}
-    ]
-  },
-  {
-    title: "Resources",
-    links: [
-      {label: "Reputation", href: "/reputation"},
-      {label: "Policies", href: "/settings/policies"},
-      {label: "Notifications", href: "/settings/notifications"},
-      {label: "Deployments", href: "/admin/deployments"}
-    ]
-  }
+const linkGroups = [
+  {title: "Nexora", links: [homeItem, ...primaryNav]},
+  ...navGroups.filter((group) => group.menu).map((group) => ({title: group.label, links: group.items}))
 ];
 
 function XGlyph({size = 16}: {size?: number}) {
@@ -83,36 +48,26 @@ export function Footer() {
   }, []);
 
   const statusOnline = apiReachable === true;
-  const statusLabel = apiReachable === null ? "Checking…" : statusOnline ? "Operational" : "Unreachable";
-  const statusClass = statusOnline
-    ? "border-mint/25 bg-mint/10 text-mint"
-    : apiReachable === false
-      ? "border-amber/25 bg-amber/10 text-amber"
-      : "border-white/[0.12] bg-white/[0.04] text-slate-400";
-  const dotClass = statusOnline ? "bg-mint" : apiReachable === false ? "bg-amber" : "bg-slate-500";
+  const statusLabel = apiReachable === null ? "Checking the API…" : statusOnline ? "API connected" : "API not reachable";
+  const dotClass = statusOnline ? "bg-mint" : apiReachable === false ? "bg-amber" : "bg-faint";
 
   return (
-    <footer className="relative overflow-hidden border-t border-white/[0.08] bg-void/80 px-4 pb-10 pt-12 text-slate-300 backdrop-blur-xl md:px-6">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-plasma/35 to-transparent" />
-      <div className="pointer-events-none absolute -top-24 left-1/2 h-48 w-[40rem] -translate-x-1/2 rounded-full bg-plasma/[0.045] blur-3xl" />
-
-      <div className="relative mx-auto grid max-w-[1440px] gap-10 lg:grid-cols-[1.4fr_2fr]">
-        <div className="flex flex-col gap-4">
-          <img src="/nexora-wordmark-footer.png" alt="Nexora" className="h-7 w-auto self-start" />
-          <p className="max-w-xs text-[15px] leading-7 text-slate-400">
-            Agent-native USDC payments and earning infrastructure, built Arc-first.
-          </p>
-          <a href="mailto:nexora.protocol@gmail.com" className="w-fit text-[15px] text-slate-300 transition-colors hover:text-orchid">
-            nexora.protocol@gmail.com
-          </a>
-          <span className={`status-pill w-fit ${statusClass}`}>
-            <span className="relative flex h-2 w-2">
-              {statusOnline ? <span className={`absolute inline-flex h-full w-full animate-ping rounded-full ${dotClass} opacity-75`} /> : null}
-              <span className={`relative inline-flex h-2 w-2 rounded-full ${dotClass}`} />
-            </span>
-            API {statusLabel.toLowerCase()}
+    <footer className="mt-8 border-t border-[rgb(var(--c-line)/0.07)] px-4 pb-10 pt-12 md:px-8">
+      <div className="mx-auto flex max-w-[1280px] flex-wrap gap-x-16 gap-y-10">
+        <div className="flex min-w-[240px] flex-[1_1_240px] flex-col gap-3 text-[14px]">
+          <span className="flex items-center gap-2.5 text-fg">
+            <svg width="22" height="22" viewBox="0 0 28 28" aria-hidden="true">
+              <rect width="28" height="28" rx="7" fill="currentColor" />
+              <path d="M8 20.5V7.5h3.2l5.8 8.3V7.5h3v13h-3.1L11 12.1v8.4z" fill="rgb(var(--c-ground))" />
+            </svg>
+            <span className="text-[16px] font-semibold tracking-[-0.02em]">Nexora</span>
           </span>
-          <div className="mt-1 flex gap-2.5">
+          <p className="max-w-[280px] text-muted">USDC wallets with spending rules for AI agents, on Arc.</p>
+          <span className="flex items-center gap-2 text-muted">
+            <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${dotClass}`} />
+            {statusLabel}
+          </span>
+          <div className="mt-1 flex gap-2">
             {socialLinks.map((link) => {
               const Icon = link.icon;
               const external = link.href.startsWith("http");
@@ -123,48 +78,31 @@ export function Footer() {
                   target={external ? "_blank" : undefined}
                   rel={external ? "noreferrer" : undefined}
                   aria-label={link.label}
-                  className="flex h-10 w-10 items-center justify-center rounded-md border border-white/[0.12] bg-white/[0.04] text-slate-300 transition-colors duration-200 hover:border-plasma/40 hover:bg-white/[0.08] hover:text-white"
+                  className="secondary-button min-h-10 w-10 px-0"
                 >
-                  <Icon size={16} aria-hidden="true" />
+                  <Icon size={15} aria-hidden="true" />
                 </a>
               );
             })}
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:grid-cols-4">
-          {linkGroups.map((group) => (
-            <nav key={group.title} aria-label={group.title} className="flex flex-col gap-3">
-              <p className="text-[13px] font-semibold text-slate-200">{group.title}</p>
-              {group.links.map((link) => (
-                <a
-                  key={`${group.title}-${link.label}`}
-                  href={link.href}
-                  onClick={(event) => navigate(event, link.href)}
-                  className="text-[15px] font-medium text-slate-400 transition-colors duration-200 hover:text-white"
-                >
-                  {link.label}
-                </a>
-              ))}
-            </nav>
-          ))}
-        </div>
+        {linkGroups.map((group) => (
+          <nav key={group.title} aria-label={`${group.title} links`} className="flex min-w-[140px] flex-col gap-2.5 text-[14px]">
+            <p className="font-medium text-faint">{group.title}</p>
+            {group.links.map((link) => (
+              <a key={link.href} href={link.href} onClick={(event) => navigate(event, link.href)} className="text-muted transition-colors hover:text-fg">
+                {link.label}
+              </a>
+            ))}
+          </nav>
+        ))}
       </div>
 
-      <div className="relative mx-auto mt-10 flex max-w-[1440px] flex-col gap-4 border-t border-white/[0.08] pt-6 md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-medium text-slate-500">
-          <span>© {new Date().getFullYear()} Nexora Finance</span>
-          <span className="hidden sm:inline">Arc Testnet is the primary deployment.</span>
-        </div>
-        <div className="flex flex-wrap gap-2.5">
-          <a href="/docs/api" onClick={(event) => navigate(event, "/docs/api")} className="secondary-button min-h-10 px-4 py-2 text-sm">
-            Read Docs
-          </a>
-          <a href="/home" onClick={(event) => navigate(event, "/home")} className="action-button min-h-10 px-4 py-2 text-sm">
-            Launch App
-            <ArrowRight size={15} />
-          </a>
-        </div>
+      <div className="mx-auto mt-10 flex max-w-[1280px] flex-wrap gap-x-5 gap-y-2 border-t border-[rgb(var(--c-line)/0.07)] pt-6 text-[13px] text-faint">
+        <span>© {new Date().getFullYear()} Nexora Finance</span>
+        <span>Testnets only. Arc Testnet is the primary deployment.</span>
+        <a href="mailto:nexora.protocol@gmail.com" className="hover:text-fg">nexora.protocol@gmail.com</a>
       </div>
     </footer>
   );
