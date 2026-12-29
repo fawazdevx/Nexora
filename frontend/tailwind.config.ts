@@ -40,10 +40,10 @@ const config: Config = {
         magenta: v("red"),
         cyan: v("cyan"),
         sky: v("cyan"),
-        // Neutral greys in place of Tailwind's blue-tinted slate
+        // Violet-tinted greys in place of Tailwind's blue-tinted slate
         slate: {
-          50: "#fafafb", 100: "#f5f5f7", 200: "#e4e4ea", 300: "#d4d4dc", 400: "#a6a6b0",
-          500: "#8f8f9a", 600: "#6b6b75", 700: "#3f3f47", 800: "#26262d", 900: "#18181c", 950: "#0f0f12"
+          50: "#faf9fd", 100: "#f4f2fb", 200: "#e4e0f2", 300: "#d6d0ea", 400: "#aea6c8",
+          500: "#958db0", 600: "#6e6788", 700: "#413a5a", 800: "#2a2340", 900: "#1a1530", 950: "#100c1e"
         }
       },
       boxShadow: {

@@ -86,14 +86,14 @@ export default function AgentsPage() {
             />
           ) : (
             <div className="panel mt-4 overflow-x-auto p-2 md:p-2">
-              <table className="data-table min-w-[720px]">
+              <table className="data-table md:min-w-[720px]">
                 <thead>
                   <tr>
                     <th scope="col" className="w-[30%]">Agent</th>
                     <th scope="col" className="w-[30%]">Spent today</th>
-                    <th scope="col" className="w-[16%] !text-right">Per payment</th>
-                    <th scope="col" className="w-[14%]">Status</th>
-                    <th scope="col" className="w-[10%] !text-right">Created</th>
+                    <th scope="col" className="hidden w-[16%] !text-right md:table-cell">Per payment</th>
+                    <th scope="col" className="hidden w-[14%] sm:table-cell">Status</th>
+                    <th scope="col" className="hidden w-[10%] !text-right md:table-cell">Created</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -114,17 +114,22 @@ export default function AgentsPage() {
                         </td>
                         <td>
                           <span className="flex items-center gap-3">
-                            <SpendMeter className="flex-1" spent={spent} limit={agent.policy.dailyLimitUsdc} label={`${agentName(agent)} spent today`} />
+                            <SpendMeter className="hidden flex-1 md:block" spent={spent} limit={agent.policy.dailyLimitUsdc} label={`${agentName(agent)} spent today`} />
                             <span className="shrink-0 text-[13px] text-soft">{usdc(spent)} of {usdc(agent.policy.dailyLimitUsdc)}</span>
                           </span>
+                          <span className="mt-1 block text-[13px] sm:hidden">
+                            {!agentHasWallet(agent) ? <Result kind="wait">Setting up</Result>
+                              : pending > 0 ? <Result kind="wait">{pending} waiting</Result>
+                                : agent.policy.active ? <Result kind="ok">Active</Result> : <Result kind="off">Paused</Result>}
+                          </span>
                         </td>
-                        <td className="text-right text-fg">{usdc(agent.policy.transactionCapUsdc)}</td>
-                        <td>
+                        <td className="hidden text-right text-fg md:table-cell">{usdc(agent.policy.transactionCapUsdc)}</td>
+                        <td className="hidden sm:table-cell">
                           {!agentHasWallet(agent) ? <Result kind="wait">Setting up</Result>
                             : pending > 0 ? <Result kind="wait">{pending} waiting</Result>
                               : agent.policy.active ? <Result kind="ok">Active</Result> : <Result kind="off">Paused</Result>}
                         </td>
-                        <td className="text-right text-muted">{timeAgo(agent.createdAt)}</td>
+                        <td className="hidden text-right text-muted md:table-cell">{timeAgo(agent.createdAt)}</td>
                       </tr>
                     );
                   })}

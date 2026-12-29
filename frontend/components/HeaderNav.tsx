@@ -64,7 +64,7 @@ function Dropdown({group, pathname, align = "left", trigger}: {
         aria-expanded={open}
         aria-controls={menuId}
         onClick={() => setOpen((value) => !value)}
-        className={`flex h-10 items-center gap-1.5 rounded-[9px] px-3 text-[14px] font-medium transition-colors ${on ? "bg-[rgb(var(--c-line)/0.08)] text-fg" : "text-muted hover:bg-[rgb(var(--c-line)/0.05)] hover:text-fg"}`}
+        className={`flex h-10 items-center gap-1.5 rounded-[9px] px-3 text-[14px] font-medium transition-colors ${on ? "bg-[rgb(var(--c-violet)/0.18)] text-fg shadow-[inset_0_0_0_1px_rgb(var(--c-violet)/0.35)]" : "text-muted hover:bg-[rgb(var(--c-line)/0.06)] hover:text-fg"}`}
       >
         {trigger ?? group.label}
         <ChevronDown size={13} aria-hidden="true" className={`transition-transform ${open ? "rotate-180" : ""}`} />
@@ -83,7 +83,7 @@ function Dropdown({group, pathname, align = "left", trigger}: {
                 href={item.href}
                 aria-current={current ? "page" : undefined}
                 onClick={(event) => go(event, item.href, () => setOpen(false))}
-                className={`block rounded-[9px] px-3 py-2.5 transition-colors hover:bg-[rgb(var(--c-line)/0.05)] ${current ? "bg-[rgb(var(--c-line)/0.06)]" : ""}`}
+                className={`block rounded-[9px] px-3 py-2.5 transition-colors hover:bg-[rgb(var(--c-line)/0.05)] ${current ? "bg-[rgb(var(--c-violet)/0.16)]" : ""}`}
               >
                 <span className="block text-[15px] font-medium text-fg">{item.label}</span>
                 <span className="block text-[13px] text-muted">{item.description}</span>
@@ -108,7 +108,7 @@ export function HeaderNav({pathname}: {pathname: string}) {
             href={item.href}
             aria-current={on ? "page" : undefined}
             onClick={(event) => go(event, item.href)}
-            className={`flex h-10 items-center rounded-[9px] px-3 text-[14px] font-medium transition-colors ${on ? "bg-[rgb(var(--c-line)/0.08)] text-fg" : "text-muted hover:bg-[rgb(var(--c-line)/0.05)] hover:text-fg"}`}
+            className={`flex h-10 items-center rounded-[9px] px-3 text-[14px] font-medium transition-colors ${on ? "bg-[rgb(var(--c-violet)/0.18)] text-fg shadow-[inset_0_0_0_1px_rgb(var(--c-violet)/0.35)]" : "text-muted hover:bg-[rgb(var(--c-line)/0.06)] hover:text-fg"}`}
           >
             {item.label}
           </a>

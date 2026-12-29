@@ -238,7 +238,7 @@ export function AgentCommandModal({open, selectedAgentId, onClose, onSelectAgent
             role="dialog"
             aria-modal="true"
             aria-labelledby="agent-command-title"
-            className="relative flex max-h-[calc(100vh-2rem)] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-white/[0.12] bg-gradient-to-b from-[#0c101b] to-[#0a0d16] shadow-[0_30px_90px_rgba(0,0,0,0.62)] 2xl:max-w-[88rem]"
+            className="relative flex max-h-[calc(100vh-2rem)] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-white/[0.12] bg-menu shadow-[0_30px_90px_rgba(0,0,0,0.62)] 2xl:max-w-[88rem]"
             initial={{opacity: 0, y: 18, scale: 0.98}}
             animate={{opacity: 1, y: 0, scale: 1}}
             exit={{opacity: 0, y: 18, scale: 0.98}}
