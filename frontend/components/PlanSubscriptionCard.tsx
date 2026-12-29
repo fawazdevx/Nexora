@@ -80,7 +80,7 @@ export function PlanSubscriptionCard({
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0] ?? null;
   }, [planId, subscriptions]);
 
-  const loadedPlan = plans?.plans.find((item) => item.id === planId);
+  const loadedPlan = plans?.plans?.find((item) => item.id === planId);
   const fallbackPlan = fallbackPlans.find((plan) => plan.id === planId);
   const plan = normalizePlan(loadedPlan, fallbackPlan, planId);
   const active = Boolean(activeSubscription);
@@ -94,7 +94,7 @@ export function PlanSubscriptionCard({
     const toastId = toast.loading(`Activating ${plan.name}...`);
     try {
       const planData = await loadPlans();
-      const selected = normalizePlan(planData?.plans.find((item) => item.id === planId), fallbackPlan, planId);
+      const selected = normalizePlan(planData?.plans?.find((item) => item.id === planId), fallbackPlan, planId);
       if (!selected) throw new Error("Plan is unavailable.");
       if (!planData?.treasury?.startsWith("0x")) throw new Error("Nexora treasury is not configured.");
 
