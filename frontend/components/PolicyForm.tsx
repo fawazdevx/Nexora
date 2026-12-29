@@ -920,7 +920,7 @@ export function PolicyForm({
       ) : null}
 
       {/* Sticky save bar */}
-      <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.12] bg-[#0c0f18]/92 p-4 shadow-[0_18px_50px_rgba(0,0,0,0.45)] backdrop-blur-2xl">
+      <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.12] bg-menu/95 p-4 shadow-[0_18px_50px_rgba(0,0,0,0.45)] backdrop-blur-2xl">
         <div className="min-w-0 flex-1">
           {changes.length > 0 ? (
             <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
@@ -1054,7 +1054,7 @@ function BudgetMetric({label, limit, spent}: {label: string; limit: number; spen
   return (
     <div className="surface px-3 py-2.5">
       <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="uppercase tracking-wider text-slate-400">{label}</span>
+        <span className="text-slate-400">{label}</span>
         <span className={over ? "font-semibold text-magenta" : near ? "font-semibold text-amber" : "text-slate-400"}>{ratio.toFixed(0)}%</span>
       </div>
       <p className="mt-1 text-[15px] font-semibold text-white">

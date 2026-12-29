@@ -153,7 +153,7 @@ function RiskAlertCard({
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold uppercase tracking-wider ${visual.pill}`}>
+            <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${visual.pill}`}>
               {alert.severity}
             </span>
             <span className="text-xs capitalize text-slate-400">{alert.category}</span>

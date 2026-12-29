@@ -28,7 +28,7 @@ export function Providers({children}: {children: React.ReactNode}) {
       <QueryClientProvider client={queryClient}>
         <RainbowKitProvider
           theme={darkTheme({
-            accentColor: "#9b5cf6",
+            accentColor: "#7c4dff",
             accentColorForeground: "#ffffff",
             borderRadius: "small",
             fontStack: "system"
@@ -44,7 +44,7 @@ export function Providers({children}: {children: React.ReactNode}) {
                 style: {
                   maxWidth: "380px",
                   border: "1px solid rgba(255, 255, 255, 0.1)",
-                  background: "rgba(8, 9, 13, 0.94)",
+                  background: "rgb(29 23 48 / 0.96)",
                   color: "rgba(255, 255, 255, 0.94)",
                   boxShadow: "0 18px 50px rgba(0, 0, 0, 0.38)",
                   backdropFilter: "blur(14px)"

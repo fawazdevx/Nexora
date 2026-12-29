@@ -88,7 +88,7 @@ export function AgentPicker({agents, value, onChange}: {agents: PickerAgent[]; v
             <div
               ref={menuRef}
               style={{top: coords.top, left: coords.left, width: coords.width}}
-              className="fixed z-[80] max-h-72 overflow-y-auto rounded-xl border border-white/[0.12] bg-gradient-to-b from-[#0c101b] to-[#0a0d16] p-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.5)] backdrop-blur-2xl scrollbar-hide"
+              className="fixed z-[80] max-h-72 overflow-y-auto rounded-xl border border-white/[0.12] bg-menu p-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.5)] backdrop-blur-2xl scrollbar-hide"
             >
               {agents.map((agent) => {
                 const active = agent.id === value?.id;

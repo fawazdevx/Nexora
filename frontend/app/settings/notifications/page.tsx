@@ -453,7 +453,7 @@ export default function NotificationsPage() {
                 const href = activityHref(item);
                 return (
                   <li key={item.id} className="relative">
-                    <span className={`absolute -left-[26px] top-4 h-3 w-3 rounded-full border-2 border-[#0a0d16] ${tone.dot}`} />
+                    <span className={`absolute -left-[26px] top-4 h-3 w-3 rounded-full border-2 border-panel ${tone.dot}`} />
                     <article className="surface p-4">
                       <div className="flex items-start gap-3">
                         <div className={`mt-0.5 ${tone.icon}`}>

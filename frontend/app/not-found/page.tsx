@@ -1,8 +1,8 @@
 import {ArrowLeft, Home} from "lucide-react";
-import {homeItem, navGroups, type NavLeaf} from "@/lib/data";
+import {homeItem, navGroups, primaryNav, type NavLeaf} from "@/lib/data";
 import {navigateTo} from "@/lib/router";
 
-const pages: NavLeaf[] = [homeItem, ...navGroups.flatMap((group) => group.items)];
+const pages: NavLeaf[] = [homeItem, ...primaryNav, ...navGroups.flatMap((group) => group.items)];
 
 function go(event: React.MouseEvent<HTMLAnchorElement>, href: string) {
   event.preventDefault();
@@ -89,8 +89,8 @@ export default function NotFoundPage({pathname}: {pathname: string}) {
 
       <section className="mt-14 border-t border-white/[0.08] pt-8" aria-labelledby="all-pages">
         <h2 id="all-pages" className="text-lg font-semibold text-white">All pages</h2>
-        <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-7 lg:grid-cols-4">
-          {navGroups.map((group) => (
+        <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-7 lg:grid-cols-5">
+          {[{label: "Main", items: [homeItem, ...primaryNav]}, ...navGroups].map((group) => (
             <nav key={group.label} aria-label={group.label}>
               <p className="text-[13px] font-medium text-slate-400">{group.label}</p>
               <ul className="mt-2.5 grid gap-1">

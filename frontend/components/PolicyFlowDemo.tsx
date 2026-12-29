@@ -124,7 +124,7 @@ export function PolicyFlowDemo() {
           <span className="inline-flex h-1.5 w-1.5 rounded-full bg-mint shadow-[0_0_8px_rgba(110,231,183,0.8)]" />
           How an agent pays
         </p>
-        <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-slate-500">Example</span>
+        <span className="font-mono text-[11px] text-slate-500">Example</span>
       </div>
 
       {/* Request: the agent hits a paid endpoint and gets a 402. */}

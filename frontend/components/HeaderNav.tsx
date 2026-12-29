@@ -1,213 +1,212 @@
-import {useEffect, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import {createPortal} from "react-dom";
-import {AnimatePresence, motion} from "framer-motion";
-import {ChevronDown, Menu, X} from "lucide-react";
-import {homeItem, isNavActive, navGroups} from "@/lib/data";
+import {ChevronDown, Menu, Settings, X} from "lucide-react";
+import {homeItem, isNavActive, navGroups, primaryNav, type NavGroup, type NavLeaf} from "@/lib/data";
 import {navigateTo} from "@/lib/router";
 
 function go(event: React.MouseEvent<HTMLAnchorElement>, href: string, after?: () => void) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
   event.preventDefault();
   navigateTo(href);
   after?.();
 }
 
-/** Desktop grouped navigation with a quiet Optimus-style active rule. */
-export function HeaderNav({pathname}: {pathname: string}) {
-  const [openGroup, setOpenGroup] = useState<string | null>(null);
-  const homeActive = pathname === "/home" || pathname === "/app" || pathname === "/";
+const menuGroups = navGroups.filter((group) => group.menu && group.label !== "Account");
+const accountGroup = navGroups.find((group) => group.label === "Account");
+const agentTools = navGroups.find((group) => group.label === "Agent tools");
 
+/** Agent tool pages (policies, automation, perps, memory) belong to the Agents area. */
+function linkActive(pathname: string, item: NavLeaf) {
+  if (isNavActive(pathname, item.href)) return true;
+  return item.href === "/agents" && Boolean(agentTools?.items.some((tool) => isNavActive(pathname, tool.href)));
+}
+
+function groupActive(pathname: string, group: NavGroup) {
+  return group.items.some((item) => isNavActive(pathname, item.href));
+}
+
+/** Close an open dropdown on Escape or a click outside it. */
+function useDismiss(open: boolean, close: () => void) {
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!openGroup) return;
+    if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpenGroup(null);
+      if (event.key === "Escape") close();
+    };
+    const onDown = (event: PointerEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node)) close();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [openGroup]);
+    window.addEventListener("pointerdown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onDown);
+    };
+  }, [open, close]);
+  return ref;
+}
+
+function Dropdown({group, pathname, align = "left", trigger}: {
+  group: NavGroup;
+  pathname: string;
+  align?: "left" | "right";
+  trigger?: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useDismiss(open, () => setOpen(false));
+  const on = open || groupActive(pathname, group);
+  const menuId = `menu-${group.label.toLowerCase()}`;
 
   return (
-    <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
-      <a
-        href={homeItem.href}
-        onClick={(event) => go(event, homeItem.href)}
-        className="relative rounded-md px-3 py-2.5 text-[15px] font-medium"
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={menuId}
+        onClick={() => setOpen((value) => !value)}
+        className={`flex h-10 items-center gap-1.5 rounded-[9px] px-3 text-[14px] font-medium transition-colors ${on ? "bg-[rgb(var(--c-violet)/0.18)] text-fg shadow-[inset_0_0_0_1px_rgb(var(--c-violet)/0.35)]" : "text-muted hover:bg-[rgb(var(--c-line)/0.06)] hover:text-fg"}`}
       >
-        {homeActive ? (
-          <motion.span
-            layoutId="nav-rule"
-            className="absolute inset-x-3 bottom-1 h-px bg-plasma"
-            transition={{type: "spring", stiffness: 420, damping: 36}}
-          />
-        ) : null}
-        <span className={`relative transition-colors ${homeActive ? "text-white" : "text-slate-400 hover:text-white"}`}>Home</span>
-      </a>
+        {trigger ?? group.label}
+        <ChevronDown size={13} aria-hidden="true" className={`transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open ? (
+        <div
+          id={menuId}
+          className={`absolute top-12 z-40 w-[300px] rounded-[14px] bg-menu p-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.6)] ${align === "right" ? "right-0" : "left-0"}`}
+          style={{boxShadow: "inset 0 0 0 1px rgb(var(--c-line) / 0.1), 0 24px 60px rgba(0,0,0,0.6)"}}
+        >
+          {group.items.map((item) => {
+            const current = isNavActive(pathname, item.href);
+            return (
+              <a
+                key={item.href}
+                href={item.href}
+                aria-current={current ? "page" : undefined}
+                onClick={(event) => go(event, item.href, () => setOpen(false))}
+                className={`block rounded-[9px] px-3 py-2.5 transition-colors hover:bg-[rgb(var(--c-line)/0.05)] ${current ? "bg-[rgb(var(--c-violet)/0.16)]" : ""}`}
+              >
+                <span className="block text-[15px] font-medium text-fg">{item.label}</span>
+                <span className="block text-[13px] text-muted">{item.description}</span>
+              </a>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
-      {navGroups.map((group) => {
-        const groupActive = group.items.some((item) => isNavActive(pathname, item.href));
-        const isOpen = openGroup === group.label;
+/** Desktop navigation: three direct links, then the Money and Developers menus. */
+export function HeaderNav({pathname}: {pathname: string}) {
+  return (
+    <nav aria-label="Main" className="hidden items-center gap-0.5 lg:flex">
+      {[homeItem, ...primaryNav].map((item) => {
+        const on = linkActive(pathname, item);
         return (
-          <div
-            key={group.label}
-            className="relative"
-            onMouseEnter={() => setOpenGroup(group.label)}
-            onMouseLeave={() => setOpenGroup(null)}
-            onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpenGroup(null);
-            }}
+          <a
+            key={item.href}
+            href={item.href}
+            aria-current={on ? "page" : undefined}
+            onClick={(event) => go(event, item.href)}
+            className={`flex h-10 items-center rounded-[9px] px-3 text-[14px] font-medium transition-colors ${on ? "bg-[rgb(var(--c-violet)/0.18)] text-fg shadow-[inset_0_0_0_1px_rgb(var(--c-violet)/0.35)]" : "text-muted hover:bg-[rgb(var(--c-line)/0.06)] hover:text-fg"}`}
           >
-            <button
-              type="button"
-              onClick={() => setOpenGroup(isOpen ? null : group.label)}
-              aria-expanded={isOpen}
-              aria-haspopup="menu"
-              className="relative flex items-center gap-1 rounded-md px-3 py-2.5 text-[15px] font-medium"
-            >
-              {groupActive ? (
-                <motion.span
-                  layoutId="nav-rule"
-                  className="absolute inset-x-3 bottom-1 h-px bg-plasma"
-                  transition={{type: "spring", stiffness: 420, damping: 36}}
-                />
-              ) : null}
-              <span className={`relative transition-colors ${groupActive || isOpen ? "text-white" : "text-slate-400"}`}>{group.label}</span>
-              <ChevronDown size={14} className={`relative transition-transform duration-200 ${isOpen ? "rotate-180 text-white" : "text-slate-500"}`} />
-            </button>
-
-            <AnimatePresence>
-              {isOpen ? (
-                <motion.div
-                  className="absolute left-0 top-full z-50 pt-2"
-                  initial={{opacity: 0, y: 6}}
-                  animate={{opacity: 1, y: 0}}
-                  exit={{opacity: 0, y: 6}}
-                  transition={{duration: 0.15, ease: [0.22, 1, 0.36, 1]}}
-                >
-                  <div className="w-64 overflow-hidden rounded-lg border border-white/[0.1] bg-panel/95 p-2 shadow-[0_20px_56px_rgba(0,0,0,0.42)] backdrop-blur-2xl">
-                    <p className="px-3 pb-2 pt-1 font-mono text-[11px] uppercase tracking-[0.16em] text-slate-500">{group.label}</p>
-                    {group.items.map((item) => {
-                      const Icon = item.icon;
-                      const active = isNavActive(pathname, item.href);
-                      return (
-                        <a
-                          key={item.href}
-                          href={item.href}
-                          onClick={(event) => go(event, item.href, () => setOpenGroup(null))}
-                          className={`flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors ${active ? "bg-plasma/[0.1]" : "hover:bg-white/[0.04]"}`}
-                        >
-                          <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${active ? "border-plasma/25 bg-plasma/[0.08] text-orchid" : "border-white/[0.07] bg-white/[0.025] text-slate-500"}`}>
-                            <Icon size={17} />
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-[15px] font-semibold text-white">{item.label}</p>
-                            <p className="truncate text-sm text-slate-500">{item.description}</p>
-                          </div>
-                        </a>
-                      );
-                    })}
-                  </div>
-                </motion.div>
-              ) : null}
-            </AnimatePresence>
-          </div>
+            {item.label}
+          </a>
         );
       })}
+      {menuGroups.map((group) => (
+        <Dropdown key={group.label} group={group} pathname={pathname} />
+      ))}
     </nav>
   );
 }
 
-/** Mobile/tablet slide-in menu shown below the lg breakpoint. */
+/** Account settings menu, shown beside the wallet button on desktop. */
+export function AccountMenu({pathname}: {pathname: string}) {
+  if (!accountGroup) return null;
+  return (
+    <div className="hidden lg:block">
+      <Dropdown
+        group={accountGroup}
+        pathname={pathname}
+        align="right"
+        trigger={<><Settings size={15} aria-hidden="true" /><span className="sr-only">Account settings</span></>}
+      />
+    </div>
+  );
+}
+
+/** Phone and tablet navigation: a full-screen sheet with every area. */
 export function MobileNav({pathname}: {pathname: string}) {
   const [open, setOpen] = useState(false);
-  const homeActive = pathname === "/home" || pathname === "/app" || pathname === "/";
 
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
     };
-    const previousOverflow = document.body.style.overflow;
+    const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = previousOverflow;
+      document.body.style.overflow = previous;
       window.removeEventListener("keydown", onKey);
     };
   }, [open]);
 
+  const sections: {title: string | null; items: NavLeaf[]}[] = [
+    {title: null, items: [homeItem, ...primaryNav]},
+    ...navGroups.filter((group) => group.menu).map((group) => ({title: group.label, items: group.items}))
+  ];
+
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="secondary-button min-h-11 px-3 lg:hidden" aria-label="Open menu" aria-expanded={open}>
-        <Menu size={18} />
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label="Open menu"
+        aria-expanded={open}
+        className="secondary-button min-h-11 w-11 px-0 lg:hidden"
+      >
+        <Menu size={18} aria-hidden="true" />
       </button>
-
-      {createPortal(
-        <AnimatePresence>
-          {open ? (
-            <div className="fixed inset-0 z-[70] lg:hidden">
-              <motion.button
-                type="button"
-                className="absolute inset-0 bg-black/55 backdrop-blur-sm"
-                onClick={() => setOpen(false)}
-                aria-label="Close menu"
-                initial={{opacity: 0}}
-                animate={{opacity: 1}}
-                exit={{opacity: 0}}
-                transition={{duration: 0.2}}
-              />
-              <motion.aside
-                role="dialog"
-                aria-modal="true"
-                aria-label="Menu"
-                className="absolute right-0 top-0 flex h-full w-[min(360px,100vw)] flex-col overflow-y-auto border-l border-white/[0.1] bg-void p-5 scrollbar-hide"
-                initial={{x: "100%"}}
-                animate={{x: 0}}
-                exit={{x: "100%"}}
-                transition={{type: "spring", stiffness: 320, damping: 34}}
-              >
-                <div className="flex items-center justify-between">
-                  <img src="/nexora-wordmark-tight.png" alt="Nexora" className="h-6 w-auto" />
-                  <button type="button" autoFocus onClick={() => setOpen(false)} className="secondary-button min-h-10 px-3" aria-label="Close menu">
-                    <X size={16} />
-                  </button>
-                </div>
-
-                <a
-                  href={homeItem.href}
-                  onClick={(event) => go(event, homeItem.href, () => setOpen(false))}
-                  className={`mt-6 flex items-center gap-3 rounded-xl px-3 py-2.5 ${homeActive ? "bg-plasma/[0.1] text-white" : "text-slate-400 hover:bg-white/[0.04] hover:text-white"}`}
-                >
-                  <homeItem.icon size={18} className={homeActive ? "text-orchid" : "text-slate-400"} />
-                  <span className="text-[15px] font-semibold">Home</span>
-                </a>
-
-                {navGroups.map((group) => (
-                  <div key={group.label} className="mt-5">
-                <p className="px-1 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-slate-500">{group.label}</p>
-                    <div className="mt-2 grid gap-1">
-                      {group.items.map((item) => {
-                        const Icon = item.icon;
-                        const active = isNavActive(pathname, item.href);
-                        return (
-                          <a
-                            key={item.href}
-                            href={item.href}
-                            onClick={(event) => go(event, item.href, () => setOpen(false))}
-                            className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ${active ? "bg-plasma/[0.1] text-white" : "text-slate-400 hover:bg-white/[0.04] hover:text-white"}`}
-                          >
-                            <Icon size={18} className={active ? "text-orchid" : "text-slate-400"} />
-                            <span className="text-[15px] font-medium">{item.label}</span>
-                          </a>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </motion.aside>
+      {open
+        ? createPortal(
+          <div role="dialog" aria-modal="true" aria-label="Menu" className="fixed inset-0 z-[70] overflow-y-auto bg-ground lg:hidden">
+            <div className="flex items-center justify-between px-4 py-3">
+              <span className="text-[17px] font-semibold tracking-[-0.02em] text-fg">Menu</span>
+              <button type="button" onClick={() => setOpen(false)} aria-label="Close menu" className="secondary-button min-h-11 w-11 px-0">
+                <X size={18} aria-hidden="true" />
+              </button>
             </div>
-          ) : null}
-        </AnimatePresence>,
-        document.body
-      )}
+            <div className="space-y-6 px-4 pb-10 pt-2">
+              {sections.map((section) => (
+                <nav key={section.title ?? "main"} aria-label={section.title ?? "Main"}>
+                  {section.title ? <p className="mb-1 text-[13px] font-medium text-faint">{section.title}</p> : null}
+                  <ul>
+                    {section.items.map((item) => {
+                      const on = linkActive(pathname, item);
+                      return (
+                        <li key={item.href}>
+                          <a
+                            href={item.href}
+                            aria-current={on ? "page" : undefined}
+                            onClick={(event) => go(event, item.href, () => setOpen(false))}
+                            className={`-mx-3 flex min-h-11 items-center rounded-[10px] px-3 text-[16px] ${on ? "bg-[rgb(var(--c-line)/0.08)] font-medium text-fg" : "text-soft"}`}
+                          >
+                            {item.label}
+                          </a>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </nav>
+              ))}
+            </div>
+          </div>,
+          document.body
+        )
+        : null}
     </>
   );
 }

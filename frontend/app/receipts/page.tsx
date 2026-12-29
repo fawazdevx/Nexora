@@ -185,7 +185,7 @@ export default function ReceiptPage({receiptId}: {receiptId: string}) {
           <div className="mt-5 rounded-xl border border-plasma/20 bg-plasma/10 p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="text-xs uppercase tracking-wider text-plasma">Structured memo</p>
+                <p className="text-xs text-plasma">Structured memo</p>
                 <h2 className="mt-1 text-lg font-semibold text-white">{receipt.memo.memoData.intent ?? "Agent payment context"}</h2>
               </div>
               <span className="rounded-full border border-mint/25 bg-mint/10 px-3 py-1 text-xs font-semibold text-mint">

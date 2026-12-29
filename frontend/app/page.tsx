@@ -1,73 +1,44 @@
 import {useState} from "react";
-import {userFacingPaymentError} from "@/lib/user-errors";
-import {
-  Activity,
-  AlertTriangle,
-  ArrowRight,
-  Bot,
-  BriefcaseBusiness,
-  CheckCircle2,
-  CircleDollarSign,
-  Clock,
-  Code2,
-  ExternalLink,
-  Gauge,
-  Landmark,
-  Loader2,
-  RadioTower,
-  ReceiptText,
-  ShieldCheck,
-  Sparkles,
-  Store,
-  WalletCards
-} from "lucide-react";
 import {useAccount} from "wagmi";
 import {useConnectModal} from "@rainbow-me/rainbowkit";
 import toast from "react-hot-toast";
 import {AgentAvatar} from "@/components/AgentAvatar";
-import {ArcNameLabel} from "@/components/ArcNameLabel";
-import {StatMetric} from "@/components/StatMetric";
-import {navigateTo} from "@/lib/router";
-import {apiPost} from "@/lib/api";
-import {shortAddress} from "@/lib/arc";
-import {timeAgo} from "@/lib/time";
+import {ErrorBanner, Facts, PageTitle, PolicySteps, Result, Skeleton, SpendMeter, statusResult, usdc} from "@/components/ui";
 import {useAppSnapshot} from "@/hooks/useAppSnapshot";
+import {agentHasWallet, agentHref, agentName, managedAgents, spentToday, waitingForYou} from "@/lib/agents";
+import {apiPost} from "@/lib/api";
+import {arcTestnet, shortAddress} from "@/lib/arc";
+import {navigateTo} from "@/lib/router";
+import {timeAgo, timeUntil} from "@/lib/time";
+import {userFacingPaymentError} from "@/lib/user-errors";
 
-type Snapshot = NonNullable<ReturnType<typeof useAppSnapshot>["data"]>;
-type Agent = Snapshot["agents"][number];
-type Payment = Snapshot["payments"][number];
+function go(event: React.MouseEvent<HTMLAnchorElement>, href: string) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+  event.preventDefault();
+  navigateTo(href);
+}
 
+/** Overview: what agents spent today, what is waiting for you, and the latest payments. */
 export default function HomePage() {
   const {address, isConnected} = useAccount();
   const {openConnectModal} = useConnectModal();
-  const walletReady = Boolean(address);
   const [creating, setCreating] = useState(false);
   const snapshot = useAppSnapshot();
-  const loading = snapshot.isLoading;
-  const agents = (snapshot.data?.agents ?? []).filter((agent) => agent.walletKind !== "external_eoa");
-  const readyAgents = agents.filter((agent) => Boolean(agent.address) || agent.chainWallets?.some((wallet) => Boolean(wallet.address))).length;
-  const pendingAgents = agents.length - readyAgents;
-  const services = snapshot.data?.services ?? [];
-  const payments = snapshot.data?.payments ?? [];
-  const recentReceipts = payments.slice(0, 4);
-  const needsContracts = snapshot.data ? !snapshot.data.readiness.onchainConfigured : false;
-  const needsCircle = snapshot.data ? !snapshot.data.readiness.circleConfigured : false;
-  const settledVolume = snapshot.data?.stats.usdcSettled ?? 0;
-  const policySaves = snapshot.data?.stats.policySaves ?? 0;
-  const earnActions = snapshot.data?.stats.earnRoutes ?? 0;
-  const activePolicies = agents.filter((agent) => agent.policy.active).length;
-  const onchainPolicies = agents.filter((agent) => Boolean(agent.policy.txHash) || (agent.policy.deployments?.length ?? 0) > 0).length;
-  const activeAutomations = snapshot.data?.automationRecipes.filter((recipe) => recipe.active).length ?? 0;
-  const activeRiskAlerts = snapshot.data?.riskAlerts.filter((alert) => alert.severity !== "info").length ?? 0;
+  const data = snapshot.data;
+  const agents = managedAgents(data);
+  const payments = data?.payments ?? [];
+  const waiting = waitingForYou(data);
+  const totalToday = spentToday(payments);
+  const totalLimit = agents.filter((agent) => agent.policy.active).reduce((sum, agent) => sum + agent.policy.dailyLimitUsdc, 0);
+  const alerts = (data?.riskAlerts ?? []).filter((alert) => alert.severity !== "info");
 
   async function createAgentWallet() {
-    if (!walletReady || !address) {
+    if (!address) {
       openConnectModal?.();
       return;
     }
-
     setCreating(true);
-    const toastId = toast.loading("Creating starter agent wallet…");
+    const toastId = toast.loading("Creating your agent wallet…");
     try {
       const result = await apiPost<{id: string; circleWalletStatus: string}>("/api/agents", {
         operatorAddress: address,
@@ -75,526 +46,202 @@ export default function HomePage() {
         transactionCapUsdc: 45
       });
       await snapshot.refetch();
-      toast.success(`Agent wallet ${shortAddress(result.id)} created · ${result.circleWalletStatus}`, {id: toastId});
+      toast.success("Agent wallet created. Set its limits next.", {id: toastId});
+      navigateTo(agentHref(result.id, "policy"));
     } catch (error) {
-      toast.error(userFacingPaymentError(error, "Agent wallet creation failed. Try again shortly."), {id: toastId});
+      toast.error(userFacingPaymentError(error, "The agent wallet wasn't created. Try again in a moment."), {id: toastId});
     } finally {
       setCreating(false);
     }
   }
 
-  const recommendedAction = nextAction({
-    connected: isConnected,
-    needsCircle,
-    needsContracts,
-    agents: agents.length,
-    readyAgents,
-    policySaves,
-    services: services.length
-  });
-
-  const readiness = [
-    {label: "API", tone: toneFor(snapshot.data?.readiness.apiConfigured, "Online", "Offline")},
-    {label: "Contracts", tone: toneFor(snapshot.data?.readiness.onchainConfigured, "Ready", "Setup needed")},
-    {label: "Circle", tone: toneFor(snapshot.data?.readiness.circleConfigured, "Ready", "Setup needed")},
-    {label: "Wallet", tone: toneFor(isConnected, "Connected", "Connect wallet")}
-  ];
-
-  const mainAreas = [
-    {title: "Agent wallets", copy: pendingAgents > 0 ? `${pendingAgents} pending wallet${pendingAgents === 1 ? "" : "s"} need review.` : "Create and manage policy-controlled agent wallets.", href: "/agents", icon: WalletCards},
-    {title: "Escrow", copy: "Fund work agreements in USDC and release after verification.", href: "/escrow", icon: BriefcaseBusiness},
-    {title: "Revenue", copy: "Compare on-chain treasury balance with app-recorded fees and volume.", href: "/revenue", icon: Landmark},
-    {title: "Developer docs", copy: "Install the SDK or test the x402 playground.", href: "/docs/api", icon: Code2}
-  ];
-
-  const runRecommendedAction = () => {
-    if (recommendedAction.href) {
-      navigateTo(recommendedAction.href);
-    } else {
-      openConnectModal?.();
-    }
-  };
-
-  const actionQueue = [
-    {label: "Check agents", copy: `${readyAgents}/${agents.length} wallets ready for policy-gated payments.`, onClick: () => navigateTo("/agents"), icon: WalletCards},
-    {label: "Open receipts", copy: `${recentReceipts.length} recent payment receipt${recentReceipts.length === 1 ? "" : "s"} available.`, onClick: () => navigateTo("/payments"), icon: ReceiptText}
-  ];
-
-  const policyHealth = [
-    {
-      label: "Agent wallets",
-      value: `${readyAgents}/${agents.length || 0} ready`,
-      healthy: agents.length > 0 && readyAgents === agents.length,
-      href: "/agents"
-    },
-    {
-      label: "Active policies",
-      value: `${activePolicies}/${agents.length || 0} active`,
-      healthy: agents.length > 0 && activePolicies === agents.length,
-      href: "/settings/policies"
-    },
-    {
-      label: "On-chain saves",
-      value: `${onchainPolicies}/${agents.length || 0} saved`,
-      healthy: agents.length > 0 && onchainPolicies === agents.length,
-      href: "/settings/policies"
-    },
-    {
-      label: "Automation",
-      value: activeAutomations > 0 ? `${activeAutomations} active` : "No recipes",
-      healthy: activeAutomations > 0,
-      href: "/automation"
-    },
-    {
-      label: "Risk alerts",
-      value: activeRiskAlerts > 0 ? `${activeRiskAlerts} need review` : "Clear",
-      healthy: activeRiskAlerts === 0,
-      href: activeRiskAlerts > 0 ? "/settings/policies" : "/automation"
-    }
-  ];
+  const createButton = isConnected ? (
+    <button type="button" onClick={createAgentWallet} className="action-button" disabled={creating} aria-busy={creating || undefined}>
+      {creating ? "Creating agent…" : "Create agent"}
+    </button>
+  ) : (
+    <button type="button" onClick={() => openConnectModal?.()} className="action-button">Connect wallet</button>
+  );
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div>
+      <PageTitle
+        title="Overview"
+        sub={isConnected && address ? <>Signed in as {shortAddress(address)} on {arcTestnet.name}.</> : "Connect your wallet to see your agents and payments."}
+      />
+
       {snapshot.isError ? (
-        <div className="panel flex items-start gap-3 border-magenta/30 bg-magenta/10">
-          <AlertTriangle size={18} className="mt-0.5 shrink-0 text-magenta" />
-          <div className="min-w-0 flex-1">
-            <p className="font-semibold text-white">Live data is temporarily unavailable</p>
-            <p className="mt-1 text-sm text-slate-400">
-              {snapshot.error instanceof Error ? snapshot.error.message : "Nexora cannot load live data right now."} Figures below may be out of date until the connection is restored.
-            </p>
-            <button type="button" onClick={() => snapshot.refetch()} className="secondary-button mt-3 min-h-9 px-3 py-1.5 text-sm">
-              Retry
-              <ArrowRight size={14} />
-            </button>
-          </div>
-        </div>
+        <ErrorBanner
+          className="mt-6"
+          title="Live data didn't load."
+          text="Figures below may be out of date. Your agents' limits still apply while this is down."
+          onRetry={() => snapshot.refetch()}
+        />
       ) : null}
-      <section className="panel relative overflow-hidden p-0">
-        <div className="aurora pointer-events-none absolute inset-0 opacity-50" />
-        <div className="relative grid gap-0 lg:grid-cols-[1fr_390px]">
-          <div className="p-6 md:p-8">
-            <p className="section-kicker page-kicker">Control center</p>
-            <h2 className="mt-3 max-w-3xl text-[clamp(2rem,3.2vw,3rem)] font-semibold leading-[1.05] tracking-[-0.04em] text-white" style={{textWrap: "balance"}}>
-              Agent wallets, paid APIs, escrow and USDC activity in one place.
-            </h2>
-            <p className="muted-copy mt-5 max-w-2xl">
-              {isConnected ? (
-                <>Signed in as <b className="font-semibold text-white"><ArcNameLabel address={address} fallback={shortAddress(address)} /></b>. Review policy status, payment receipts, paid services, and treasury-linked activity.</>
-              ) : (
-                "Connect your wallet to create an agent wallet, pay for APIs under policy, use escrow, and track USDC activity."
-              )}
+
+      {snapshot.isLoading ? (
+        <div className="mt-10 space-y-4" role="status" aria-label="Loading overview">
+          <Skeleton className="h-5 w-48" />
+          <Skeleton className="h-16 w-80" />
+          <Skeleton className="h-2 w-full max-w-[720px]" />
+          <Skeleton className="mt-6 h-40 w-full" />
+        </div>
+      ) : !isConnected || agents.length === 0 ? (
+        <FirstAgent connected={isConnected} action={createButton} />
+      ) : (
+        <>
+          <section aria-labelledby="spend-title" className="brand-panel mt-10">
+            <h2 id="spend-title" className="text-[15px] font-medium text-soft">Spent today by all agents</h2>
+            <p className="mt-1.5 flex flex-wrap items-baseline gap-x-3.5">
+              <span className="text-[56px] font-medium leading-none tracking-[-0.06em] text-fg md:text-[76px]">{usdc(totalToday)}</span>
+              <span className="text-[16px] text-muted">of {usdc(totalLimit)} across active agents</span>
             </p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <button type="button" onClick={createAgentWallet} className="action-button" disabled={creating} aria-busy={creating || undefined}>
-                {creating ? <Loader2 size={17} className="animate-spin" aria-hidden="true" /> : <Bot size={17} aria-hidden="true" />}
-                {creating ? "Creating wallet…" : walletReady ? "Create agent wallet" : "Connect wallet"}
-              </button>
-              <button type="button" onClick={() => navigateTo("/settings/policies")} className="secondary-button"><ShieldCheck size={17} aria-hidden="true" /> Spending rules</button>
-              <button type="button" onClick={() => navigateTo("/earn")} className="secondary-button"><Sparkles size={17} aria-hidden="true" /> Save and earn</button>
-            </div>
-            <div className="mt-8 grid max-w-4xl grid-cols-2 gap-3 md:grid-cols-4">
-              <StatMetric variant="panel" label="Agent wallets" value={readyAgents} suffix={`/${agents.length}`} loading={loading} icon={WalletCards} />
-              <StatMetric variant="panel" label="USDC volume" value={settledVolume} prefix="$" decimals={2} loading={loading} icon={CircleDollarSign} accent />
-              <StatMetric variant="panel" label="Policies" value={policySaves} loading={loading} icon={ShieldCheck} />
-              <StatMetric variant="panel" label="Services" value={services.length} loading={loading} icon={Store} />
-            </div>
-          </div>
-          <div className="relative border-t border-white/[0.1] bg-black/20 p-6 backdrop-blur-sm md:p-8 lg:border-l lg:border-t-0">
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-white">System readiness</h3>
-              <Activity size={18} className="text-plasma" aria-hidden="true" />
-            </div>
-            <dl className="divide-y divide-white/[0.07] rounded-lg border border-white/[0.08] bg-white/[0.02]">
-              {readiness.map(({label, tone}) => (
-                <div key={label} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-                  <dt className="text-slate-400">{label}</dt>
-                  <dd className={`flex items-center gap-2 font-semibold ${tone.text}`}>
-                    <StatusDot tone={tone.kind} />
-                    {tone.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            <div className="mt-5 rounded-lg border border-plasma/25 bg-plasma/[0.08] p-4">
-              <p className="flex items-center gap-2 text-sm font-semibold text-white">
-                <Gauge size={16} className="text-plasma" aria-hidden="true" />
-                Recommended next step
-              </p>
-              <p className="mt-2 text-sm leading-6 text-slate-300/90">{recommendedAction.copy}</p>
-              <button type="button" className="secondary-button mt-3 min-h-10 px-4 py-2 text-sm" onClick={runRecommendedAction}>
-                {recommendedAction.label}
-                <ArrowRight size={15} aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
+            <SpendMeter className="mt-5 max-w-[720px]" spent={totalToday} limit={totalLimit} label="Spent today against all daily limits" />
 
-      <section className="panel flex flex-col gap-4 p-4 md:flex-row md:items-center md:justify-between md:p-5">
-        <div className="min-w-0">
-          <h3 className="text-lg font-semibold text-white">Operator queue</h3>
-          <p className="mt-1 text-sm text-slate-400">What to check today.</p>
-        </div>
-        <div className="grid w-full gap-3 sm:grid-cols-2 md:w-auto md:min-w-[60%]">
-          {actionQueue.map((action) => {
-            const Icon = action.icon;
-            return (
-              <button
-                key={action.label}
-                type="button"
-                onClick={action.onClick}
-                className="surface group flex min-w-0 flex-1 items-center justify-between gap-4 px-4 py-3 text-left hover:border-white/[0.16]"
-              >
-                <span className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.04] text-orchid">
-                    <Icon size={18} />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold text-white">{action.label}</span>
-                    <span className="mt-0.5 block line-clamp-2 text-xs leading-5 text-slate-500">{action.copy}</span>
-                  </span>
-                </span>
-                <ArrowRight size={15} className="shrink-0 text-slate-600 transition group-hover:translate-x-0.5 group-hover:text-white" />
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
-        <div className="panel flex flex-col">
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="section-kicker">Agent readiness</p>
-              <h3 className="mt-2 text-xl font-bold text-white">Ready to spend under policy</h3>
-            </div>
-            <button type="button" onClick={() => navigateTo("/agents")} className="secondary-button min-h-10 px-4 py-2 text-sm">
-              Manage agents
-              <ArrowRight size={15} />
-            </button>
-          </div>
-          {loading ? (
-            <div className="grid gap-3 lg:grid-cols-3">
-              {[0, 1, 2].map((item) => (
-                <div key={item} className="surface space-y-4 p-4">
-                  <div className="flex items-center gap-3">
-                    <div className="shimmer h-11 w-11 rounded-xl" />
-                    <div className="flex-1 space-y-2">
-                      <div className="shimmer h-4 w-28 rounded" />
-                      <div className="shimmer h-3 w-20 rounded" />
-                    </div>
-                  </div>
-                  <div className="shimmer h-2 w-full rounded-full" />
-                  <div className="shimmer h-9 w-full rounded-lg" />
-                </div>
-              ))}
-            </div>
-          ) : agents.length > 0 ? (
-            <>
-              <div className="grid gap-3 lg:grid-cols-3">
-                {agents.slice(0, 3).map((agent) => (
-                  <AgentReadinessCard key={agent.id} agent={agent} payments={payments} />
-                ))}
-              </div>
-              {agents.length > 3 ? (
-                <button type="button" onClick={() => navigateTo("/agents")} className="mt-4 text-sm font-semibold text-orchid transition hover:text-white">
-                  View {agents.length - 3} more agent wallet{agents.length - 3 === 1 ? "" : "s"}
-                </button>
-              ) : null}
-            </>
-          ) : (
-            <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-white/[0.12] px-6 py-10 text-center">
-              <span className="flex h-12 w-12 items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.04] text-orchid">
-                <Bot size={20} aria-hidden="true" />
-              </span>
-              <p className="font-semibold text-white">No agent wallet yet</p>
-              <p className="max-w-sm text-sm leading-6 text-slate-400">Create an agent wallet, then give it a spending policy before it pays for anything.</p>
-              <button type="button" onClick={createAgentWallet} className="action-button mt-1" disabled={creating} aria-busy={creating || undefined}>
-                {creating ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Bot size={16} aria-hidden="true" />}
-                {walletReady ? "Create agent wallet" : "Connect wallet"}
-              </button>
-            </div>
-          )}
-        </div>
-
-        <div className="panel">
-          <div className="mb-5 flex items-center justify-between gap-3">
-            <div>
-              <p className="section-kicker">Policy health</p>
-              <h3 className="mt-2 text-xl font-bold text-white">Controls status</h3>
-            </div>
-            <ShieldCheck size={20} className="text-mint" />
-          </div>
-          <div className="grid gap-2.5">
-            {policyHealth.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                onClick={() => navigateTo(item.href)}
-                className="surface flex items-center justify-between gap-3 px-4 py-3 text-left"
-              >
-                <span className="flex min-w-0 items-center gap-3">
-                  <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${item.healthy ? "border-mint/25 bg-mint/10 text-mint" : "border-amber/25 bg-amber/10 text-amber"}`}>
-                    {item.healthy ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold text-white">{item.label}</span>
-                    <span className="mt-0.5 block text-xs text-slate-500">{item.value}</span>
-                  </span>
-                </span>
-                <ArrowRight size={14} className="shrink-0 text-slate-600" />
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section>
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <div>
-            <p className="section-kicker">Workspace</p>
-            <h3 className="mt-2 text-xl font-bold text-white">Main areas</h3>
-          </div>
-          <span className="text-sm font-semibold text-slate-500">{earnActions} Save/Earn actions</span>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {mainAreas.map((item) => {
-            const Icon = item.icon;
-            const highlighted = item.href === recommendedAction.href;
-            return (
-              <button
-                key={item.href}
-                onClick={() => navigateTo(item.href)}
-                className={`panel group flex w-full items-start justify-between gap-4 text-left hover:border-white/[0.14] ${highlighted ? "border-mint/25" : ""}`}
-              >
-                <div className="flex min-w-0 items-start gap-4">
-                  <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-colors duration-200 ${highlighted ? "border-mint/25 bg-mint/10 text-mint" : "border-white/[0.1] bg-white/[0.04] text-orchid group-hover:text-white"}`}>
-                    <Icon size={19} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="font-semibold text-white">{item.title}</p>
-                      {highlighted ? <span className="rounded-full border border-mint/25 bg-mint/10 px-2 py-0.5 text-[11px] font-semibold text-mint">Suggested</span> : null}
-                    </div>
-                    <p className="mt-1 text-sm leading-5 text-slate-400">{item.copy}</p>
-                  </div>
-                </div>
-                <ArrowRight size={16} className="mt-1 shrink-0 text-slate-600 transition-all duration-200 group-hover:translate-x-0.5 group-hover:text-orchid" />
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
-        <div className="panel">
-          <div className="mb-5 flex items-center justify-between gap-3">
-            <div>
-              <p className="section-kicker">Receipts</p>
-              <h3 className="mt-2 text-lg font-bold text-white">Recent payment receipts</h3>
-            </div>
-            <button onClick={() => navigateTo("/payments")} className="secondary-button min-h-10 px-4 py-2 text-sm">Payments</button>
-          </div>
-          {recentReceipts.length > 0 ? (
-            <ol className="relative ml-1.5 border-l border-white/[0.1]">
-              {recentReceipts.map((payment) => {
-                const tone = statusTone(payment.status);
+            <ul className="mt-8 max-w-[880px]">
+              {agents.map((agent) => {
+                const spent = spentToday(payments, agent.id);
+                const pending = waitingForYou(data, agent.id).length;
                 return (
-                  <li key={payment.id} className="relative mb-4 pl-6 last:mb-0">
-                    <span className={`absolute -left-[7px] top-1.5 h-3 w-3 rounded-full border-2 border-[#12101b] ${tone.dot}`} />
-                    <div className="surface px-4 py-3">
-                      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-                        <div className="min-w-0">
-                          <p className="truncate font-semibold text-white">{payment.serviceName}</p>
-                          <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-                            <Clock size={12} />
-                            {timeAgo(payment.createdAt)}
-                            <span className="text-slate-700">·</span>
-                            {shortAddress(payment.txHash ?? payment.requestHash)}
-                            {payment.memo ? (
-                              <>
-                                <span className="text-slate-700">·</span>
-                                <span className="text-mint">memo</span>
-                              </>
-                            ) : null}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <span className="font-bold text-white">{usd(payment.amountUsdc)}</span>
-                          <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize ${tone.pill}`}>{payment.status.replaceAll("_", " ")}</span>
-                        </div>
-                      </div>
-                      <div className="mt-3 grid gap-2 text-xs sm:grid-cols-3">
-                        <ReceiptMeta label="Platform fee" value={usd(payment.platformFeeUsdc)} />
-                        <ReceiptMeta label="Publisher net" value={usd(payment.publisherNetUsdc)} />
-                        <ReceiptMeta label="Agent" value={payment.agentWallet ? shortAddress(payment.agentWallet) : payment.agentId ? shortAddress(payment.agentId) : "wallet"} />
-                      </div>
-                      <div className="mt-3 flex flex-wrap items-center gap-2">
-                        <button type="button" onClick={() => navigateTo(`/receipts/${encodeURIComponent(payment.id)}`)} className="secondary-button min-h-9 px-3 py-1.5 text-xs">
-                          View receipt
-                          <ExternalLink size={13} />
-                        </button>
-                        {payment.txHash ? (
-                          <span className="rounded-full border border-mint/20 bg-mint/10 px-3 py-1 text-xs font-semibold text-mint">On-chain settlement</span>
-                        ) : (
-                          <span className="rounded-full border border-amber/20 bg-amber/10 px-3 py-1 text-xs font-semibold text-amber">Receipt pending tx</span>
-                        )}
-                      </div>
-                    </div>
+                  <li key={agent.id} className="border-t border-[rgb(var(--c-line)/0.07)]">
+                    <a href={agentHref(agent.id)} onClick={(event) => go(event, agentHref(agent.id))} className="-mx-3 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-[12px] px-3 py-3.5 transition-colors hover:bg-[rgb(var(--c-line)/0.03)]">
+                      <span className="flex min-w-0 flex-[1_1_220px] items-center gap-3">
+                        <AgentAvatar seed={agent.id} size={32} />
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium text-fg">{agentName(agent)}</span>
+                          <span className="block text-[13px] text-muted">{agentHasWallet(agent) ? `${usdc(agent.policy.dailyLimitUsdc)} a day, ${usdc(agent.policy.transactionCapUsdc)} per payment` : "Wallet is being set up"}</span>
+                        </span>
+                      </span>
+                      <span className="flex flex-[1_1_220px] items-center gap-3">
+                        <SpendMeter className="flex-1" spent={spent} limit={agent.policy.dailyLimitUsdc} label={`${agentName(agent)} spent today`} />
+                        <span className="w-[120px] shrink-0 text-right text-[14px] text-soft">{usdc(spent)} of {usdc(agent.policy.dailyLimitUsdc)}</span>
+                      </span>
+                      <span className="w-[150px] shrink-0 text-[14px]">
+                        {pending > 0 ? <Result kind="wait">{pending} waiting</Result> : agent.policy.active ? <Result kind="ok">Active</Result> : <Result kind="off">Paused</Result>}
+                      </span>
+                    </a>
                   </li>
                 );
               })}
-            </ol>
-          ) : (
-            <p className="rounded-lg border border-dashed border-white/[0.12] p-5 text-sm text-slate-400">No payments yet. The first paid x402 request from one of your agents creates a receipt here.</p>
-          )}
-        </div>
+            </ul>
+          </section>
 
-        <div className="panel">
-          <h3 className="text-lg font-bold text-white">Quick actions</h3>
-          <p className="mt-1 text-sm text-slate-500">Jump straight into the most-used operator tools.</p>
-          <div className="mt-5 grid gap-3">
-            <button onClick={() => navigateTo("/settings/policies")} className="surface flex items-center justify-between px-4 py-3.5 text-left text-sm font-semibold text-white transition hover:border-plasma/30">
-              <span className="flex items-center gap-2.5"><ShieldCheck size={16} className="text-orchid" /> Policy center</span>
-              <ArrowRight size={15} className="text-slate-600" />
-            </button>
-            <button onClick={() => navigateTo("/x402/playground")} className="surface flex items-center justify-between px-4 py-3.5 text-left text-sm font-semibold text-white transition hover:border-plasma/30">
-              <span className="flex items-center gap-2.5"><RadioTower size={16} className="text-orchid" /> x402 playground</span>
-              <ArrowRight size={15} className="text-slate-600" />
-            </button>
-            <button onClick={() => navigateTo("/earn")} className="surface flex items-center justify-between px-4 py-3.5 text-left text-sm font-semibold text-white transition hover:border-plasma/30">
-              <span className="flex items-center gap-2.5"><Sparkles size={16} className="text-mint" /> Save / Earn</span>
-              <ArrowRight size={15} className="text-slate-600" />
-            </button>
+          <div className="mt-14 flex flex-wrap items-start gap-x-14 gap-y-12">
+            <section aria-labelledby="waiting-title" className="min-w-0 flex-[1_1_360px]">
+              <h2 id="waiting-title" className="text-[20px] font-semibold tracking-[-0.02em] text-fg">Waiting for you</h2>
+              {waiting.length === 0 && alerts.length === 0 ? (
+                <p className="mt-3 text-[14px] text-muted">Nothing needs a decision. Payments over an agent's approval line will show up here.</p>
+              ) : (
+                <ul className="mt-3">
+                  {waiting.map((item) => {
+                    const agent = agents.find((candidate) => candidate.id === item.agentId);
+                    const href = item.agentId ? agentHref(item.agentId, "approvals") : "/agents";
+                    return (
+                      <li key={`${item.kind}-${item.id}`} className="border-t border-[rgb(var(--c-line)/0.07)]">
+                        <a href={href} onClick={(event) => go(event, href)} className="-mx-3 flex items-center gap-4 rounded-[12px] px-3 py-3 transition-colors hover:bg-[rgb(var(--c-line)/0.03)]">
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium text-fg">{item.title}</span>
+                            <span className="block text-[13px] text-muted">{agent ? agentName(agent) : "Agent"}{item.expiresAt ? (timeUntil(item.expiresAt) === "now" ? ", expired" : `, expires in ${timeUntil(item.expiresAt)}`) : ""}</span>
+                          </span>
+                          <span className="text-[15px] font-medium text-fg">{usdc(item.amountUsdc)}</span>
+                          <Result kind="wait" className="text-[14px]">Review</Result>
+                        </a>
+                      </li>
+                    );
+                  })}
+                  {alerts.map((alert) => (
+                    <li key={alert.id} className="border-t border-[rgb(var(--c-line)/0.07)] py-3">
+                      <Result kind={alert.severity === "critical" ? "no" : "wait"} className="text-[14px] font-medium">{alert.title}</Result>
+                      <p className="mt-0.5 pl-[23px] text-[13px] text-muted">{alert.detail}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section aria-labelledby="network-title" className="min-w-0 flex-[1_1_300px] lg:max-w-[380px]">
+              <h2 id="network-title" className="text-[20px] font-semibold tracking-[-0.02em] text-fg">Network</h2>
+              <Facts
+                className="mt-2"
+                items={[
+                  {label: "Nexora API", value: <Result kind={data?.readiness.apiConfigured ? "ok" : "no"}>{data?.readiness.apiConfigured ? "Connected" : "Not connected"}</Result>},
+                  {label: "Contracts", value: <Result kind={data?.readiness.onchainConfigured ? "ok" : "wait"}>{data?.readiness.onchainConfigured ? "Ready" : "Setup needed"}</Result>},
+                  {label: "Circle wallets", value: <Result kind={data?.readiness.circleConfigured ? "ok" : "wait"}>{data?.readiness.circleConfigured ? "Ready" : "Setup needed"}</Result>},
+                  {label: "Chain", value: `${arcTestnet.name}, ${arcTestnet.id}`}
+                ]}
+              />
+            </section>
           </div>
-        </div>
-      </section>
+
+          <section aria-labelledby="recent-title" className="mt-14">
+            <div className="flex flex-wrap items-baseline gap-3">
+              <h2 id="recent-title" className="text-[20px] font-semibold tracking-[-0.02em] text-fg">Recent payments</h2>
+              <a href="/payments" onClick={(event) => go(event, "/payments")} className="text-link ml-auto text-[14px]">All payments</a>
+            </div>
+            {payments.length === 0 ? (
+              <p className="mt-3 text-[14px] text-muted">No payments yet. The first paid request from one of your agents appears here with its receipt.</p>
+            ) : (
+              <div className="mt-3 overflow-x-auto">
+                <table className="data-table sm:min-w-[640px]">
+                  <thead>
+                    <tr>
+                      <th scope="col" className="w-[34%] !pl-0">Service</th>
+                      <th scope="col" className="hidden w-[22%] sm:table-cell">Agent</th>
+                      <th scope="col" className="w-[14%] !text-right">Amount</th>
+                      <th scope="col" className="w-[16%]">Result</th>
+                      <th scope="col" className="hidden w-[14%] !text-right sm:table-cell">When</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {payments.slice(0, 6).map((payment) => {
+                      const agent = agents.find((candidate) => candidate.id === payment.agentId);
+                      const result = statusResult(payment.status);
+                      const href = `/payments?receipt=${encodeURIComponent(payment.id)}`;
+                      return (
+                        <tr key={payment.id} className="is-link cursor-pointer" onClick={() => navigateTo(href)}>
+                          <td className="!pl-0 font-medium text-fg">
+                            <a href={href} onClick={(event) => { event.stopPropagation(); go(event, href); }}>{payment.serviceName}</a>
+                          </td>
+                          <td className="hidden sm:table-cell">{agent ? agentName(agent) : shortAddress(payment.payer)}</td>
+                          <td className="text-right text-fg">{usdc(payment.amountUsdc)}</td>
+                          <td><Result kind={result.kind}>{result.word}</Result></td>
+                          <td className="hidden text-right text-muted sm:table-cell">{timeAgo(payment.createdAt)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </>
+      )}
     </div>
   );
 }
 
-type Tone = {kind: "good" | "warn" | "bad"; value: string; text: string};
-
-function toneFor(ready: boolean | undefined, onValue: string, offValue: string): Tone {
-  if (ready) return {kind: "good", value: onValue, text: "text-mint"};
-  return {kind: "warn", value: offValue, text: "text-amber"};
-}
-
-function StatusDot({tone}: {tone: "good" | "warn" | "bad"}) {
-  const color = tone === "good" ? "bg-mint" : tone === "warn" ? "bg-amber" : "bg-magenta";
+/** Empty state: what an agent is and the three steps to a first payment. */
+function FirstAgent({connected, action}: {connected: boolean; action: React.ReactNode}) {
   return (
-    <span className="relative flex h-2 w-2">
-      <span className={`relative inline-flex h-2 w-2 rounded-full ${color}`} />
-    </span>
+    <section aria-labelledby="first-title" className="mt-10 flex flex-wrap items-start gap-x-14 gap-y-8">
+      <div className="min-w-0 flex-[1_1_380px] max-w-[520px]">
+        <h2 id="first-title" className="text-[28px] font-semibold leading-tight tracking-[-0.03em] text-fg">Set up your first agent</h2>
+        <p className="mt-3 text-[16px] text-soft">
+          An agent gets its own USDC wallet on Arc. Before it pays for anything, Nexora checks the payment against limits you set, and anything over your approval line waits for you.
+        </p>
+        <div className="mt-6 flex flex-wrap gap-2">{action}</div>
+        {!connected ? <p className="mt-3 text-[14px] text-faint">Testnet only. You'll need a wallet on {arcTestnet.name}.</p> : null}
+      </div>
+      <div className="panel min-w-0 flex-[1_1_340px] max-w-[460px]">
+        <PolicySteps
+          steps={[
+            {kind: connected ? "ok" : "go", label: "Connect your wallet", detail: "It becomes the operator of your agents"},
+            {kind: connected ? "go" : "skip", label: "Create an agent", detail: "A Circle wallet with starter limits"},
+            {kind: "skip", label: "Set its policy", detail: "Daily and per-payment limits, allowlists, approval line"}
+          ]}
+        />
+      </div>
+    </section>
   );
 }
 
-function statusTone(status: string) {
-  const s = status.toLowerCase();
-  if (["settled", "success", "released", "completed", "verified", "paid", "active"].some((k) => s.includes(k))) {
-    return {dot: "bg-mint", pill: "border-mint/25 bg-mint/10 text-mint"};
-  }
-  if (["pending", "processing", "submitted", "funded", "await"].some((k) => s.includes(k))) {
-    return {dot: "bg-amber", pill: "border-amber/25 bg-amber/10 text-amber"};
-  }
-  if (["failed", "rejected", "cancel", "error", "denied"].some((k) => s.includes(k))) {
-    return {dot: "bg-magenta", pill: "border-magenta/25 bg-magenta/10 text-magenta"};
-  }
-  return {dot: "bg-slate-500", pill: "border-white/[0.12] bg-white/[0.04] text-slate-300"};
-}
-
-function AgentReadinessCard({agent, payments}: {agent: Agent; payments: Payment[]}) {
-  const agentAddresses = [
-    agent.address,
-    ...(agent.chainWallets ?? []).map((wallet) => wallet.address)
-  ].filter((value): value is string => Boolean(value));
-  const ready = agentAddresses.length > 0;
-  const activePolicy = agent.policy.active;
-  const onchainPolicy = Boolean(agent.policy.txHash) || (agent.policy.deployments?.length ?? 0) > 0;
-  const agentPayments = payments.filter((payment) => payment.agentId === agent.id || agentAddresses.some((item) => payment.agentWallet?.toLowerCase() === item.toLowerCase()));
-  const settledSpend = agentPayments
-    .filter((payment) => payment.status === "settled")
-    .reduce((sum, payment) => sum + Number(payment.amountUsdc || 0), 0);
-  const lastPayment = agentPayments[0];
-  const dailyLimit = Number(agent.policy.dailyLimitUsdc || 0);
-  const spendPercent = dailyLimit > 0 ? Math.min(100, Math.round((settledSpend / dailyLimit) * 100)) : 0;
-  const name = agent.arcName ?? agent.address ?? shortAddress(agent.operatorAddress);
-  const status = !ready ? "Wallet pending" : !activePolicy ? "Policy inactive" : !onchainPolicy ? "Save on-chain" : "Ready";
-  const statusClass = ready && activePolicy && onchainPolicy
-    ? "border-mint/25 bg-mint/10 text-mint"
-    : "border-amber/25 bg-amber/10 text-amber";
-
-  return (
-    <article className="surface p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <AgentAvatar seed={agent.address ?? agent.id} label={agent.arcName ?? agent.address} />
-          <div className="min-w-0">
-            <p className="truncate font-semibold text-white">{name}</p>
-            <p className="mt-0.5 text-xs text-slate-500">{agent.address ? shortAddress(agent.address) : "Circle address pending"}</p>
-          </div>
-        </div>
-        <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${statusClass}`}>{status}</span>
-      </div>
-
-      <div className="mt-4">
-        <div className="mb-2 flex items-center justify-between text-xs">
-          <span className="text-slate-500">Daily spend</span>
-          <span className="font-semibold text-white">{usd(settledSpend)} / {usd(dailyLimit)}</span>
-        </div>
-        <div className="h-2 overflow-hidden rounded-full bg-white/[0.06]">
-          <div className={`h-full rounded-full ${spendPercent >= 90 ? "bg-amber" : "bg-mint"}`} style={{width: `${spendPercent}%`}} />
-        </div>
-      </div>
-
-      <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
-        <div className="rounded-lg border border-white/[0.08] bg-white/[0.035] px-3 py-2">
-          <p className="text-slate-500">Tx cap</p>
-          <p className="mt-1 font-semibold text-white">{usd(agent.policy.transactionCapUsdc)}</p>
-        </div>
-        <div className="rounded-lg border border-white/[0.08] bg-white/[0.035] px-3 py-2">
-          <p className="text-slate-500">Last receipt</p>
-          <p className="mt-1 font-semibold text-white">{lastPayment ? timeAgo(lastPayment.createdAt) : "None"}</p>
-        </div>
-      </div>
-
-      <button type="button" onClick={() => navigateTo("/settings/policies")} className="secondary-button mt-4 min-h-9 w-full px-3 py-1.5 text-xs">
-        Review controls
-        <ArrowRight size={13} />
-      </button>
-    </article>
-  );
-}
-
-function ReceiptMeta({label, value}: {label: string; value: string}) {
-  return (
-    <div className="rounded-lg border border-white/[0.08] bg-white/[0.035] px-3 py-2">
-      <p className="text-slate-500">{label}</p>
-      <p className="mt-1 truncate font-semibold text-slate-200">{value}</p>
-    </div>
-  );
-}
-
-function usd(value: number | undefined | null) {
-  if (value === null || value === undefined || Number.isNaN(Number(value))) return "-";
-  return `$${Number(value).toLocaleString(undefined, {maximumFractionDigits: 2, minimumFractionDigits: Number(value) % 1 === 0 ? 0 : 2})}`;
-}
-
-function nextAction(input: {
-  connected: boolean;
-  needsCircle: boolean;
-  needsContracts: boolean;
-  agents: number;
-  readyAgents: number;
-  policySaves: number;
-  services: number;
-}) {
-  if (!input.connected) return {label: "Connect wallet", copy: "Connect your wallet to start using the Nexora workspace.", href: ""};
-  if (input.needsCircle) return {label: "View agents", copy: "Agent wallet activation is not available right now. You can still review services and docs.", href: "/agents"};
-  if (input.needsContracts) return {label: "View deployments", copy: "Some on-chain features need deployment settings before transactions are available.", href: "/admin/deployments"};
-  if (input.agents === 0) return {label: "Create agent", copy: "Create your first agent wallet before setting spending rules or buying paid services.", href: "/agents"};
-  if (input.readyAgents === 0) return {label: "Review agents", copy: "Your agent wallet is being prepared. Check agent status before using policy-gated payments.", href: "/agents"};
-  if (input.policySaves === 0) return {label: "Save policy", copy: "Set policy limits and allowlists before letting an agent make payments.", href: "/settings/policies"};
-  return {label: "View payments", copy: "Your workspace is ready. Review payment receipts, escrow, or Save/Earn.", href: "/payments"};
-}

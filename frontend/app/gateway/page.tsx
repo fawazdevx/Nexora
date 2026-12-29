@@ -224,8 +224,8 @@ export default function GatewayPage() {
     <div className="space-y-5">
       <PageHeader
         kicker="Circle Gateway"
-        title="Unified USDC balance"
-        description="Deposit once, view one unified balance, and move USDC from Arc to Base or Arbitrum for an operator or agent wallet."
+        title="Gateway"
+        description="One USDC balance you can spend on Arc Testnet, Arbitrum Sepolia and Base Sepolia, using Circle Gateway."
         action={
           <button className="secondary-button" onClick={() => void balances.refetch()} disabled={!address || balances.isFetching}>
             {balances.isFetching ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}

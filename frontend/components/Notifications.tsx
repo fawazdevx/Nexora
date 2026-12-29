@@ -72,7 +72,7 @@ export function NotificationsProvider({children}: {children: React.ReactNode}) {
         toast.custom(
           (t) => (
             <div
-              className={`pointer-events-auto flex w-[min(360px,calc(100vw-2rem))] items-start gap-3 rounded-xl border border-white/[0.12] bg-gradient-to-br from-[#101420]/98 to-[#0c0f18]/95 p-4 shadow-[0_18px_50px_rgba(0,0,0,0.4)] backdrop-blur-2xl ${t.visible ? "animate-slide-up" : "opacity-0"}`}
+              className={`pointer-events-auto flex w-[min(360px,calc(100vw-2rem))] items-start gap-3 rounded-[14px] bg-menu p-4 shadow-[inset_0_0_0_1px_rgb(var(--c-line)/0.1),0_18px_50px_rgba(0,0,0,0.5)] ${t.visible ? "animate-slide-up" : "opacity-0"}`}
             >
               <div className={`mt-0.5 ${visual.tone.icon}`}>
                 <Icon size={18} />
@@ -119,11 +119,15 @@ export function NotificationsButton({items = []}: {items?: ActivityItem[]}) {
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="secondary-button min-h-11 px-3 py-2 text-[15px] sm:px-4">
-        <Bell size={16} />
-        <span className="hidden sm:inline">Activity</span>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={count > 0 ? `Activity, ${count} new` : "Activity"}
+        className="secondary-button relative min-h-10 w-10 px-0"
+      >
+        <Bell size={16} aria-hidden="true" />
         {count > 0 ? (
-          <span className="rounded-full bg-plasma/20 px-2 py-0.5 text-[11px] font-semibold text-orchid">{count}</span>
+          <span aria-hidden="true" className="absolute right-[9px] top-2 h-[7px] w-[7px] rounded-full bg-amber shadow-[0_0_0_2px_rgb(var(--c-ground))]" />
         ) : null}
       </button>
 
@@ -142,7 +146,7 @@ export function NotificationsButton({items = []}: {items?: ActivityItem[]}) {
               transition={{duration: 0.2}}
             />
             <motion.aside
-              className="absolute right-0 top-0 flex h-full w-[min(420px,100vw)] flex-col border-l border-white/[0.12] bg-gradient-to-b from-[#0c101b] to-[#0a0d16] p-6 shadow-[0_0_60px_rgba(0,0,0,0.5)] backdrop-blur-2xl"
+              className="absolute right-0 top-0 flex h-full w-[min(420px,100vw)] flex-col border-l border-[rgb(var(--c-line)/0.1)] bg-panel p-6 shadow-[0_0_60px_rgba(0,0,0,0.5)]"
               initial={{x: "100%"}}
               animate={{x: 0}}
               exit={{x: "100%"}}
@@ -150,8 +154,8 @@ export function NotificationsButton({items = []}: {items?: ActivityItem[]}) {
             >
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-sm font-bold uppercase tracking-[0.16em] text-orchid glow-text">Activity</p>
-                  <h2 className="mt-1.5 text-xl font-bold text-white">Nexora actions</h2>
+                  <p className="text-[13px] font-medium text-muted">Activity</p>
+                  <h2 className="mt-1 text-xl font-semibold text-fg">Recent actions</h2>
                 </div>
                 <button type="button" onClick={() => setOpen(false)} className="secondary-button min-h-10 px-3 py-2" aria-label="Close activity">
                   <X size={16} />
@@ -170,7 +174,7 @@ export function NotificationsButton({items = []}: {items?: ActivityItem[]}) {
                         animate={{opacity: 1, x: 0}}
                         transition={{delay: Math.min(index * 0.04, 0.4), duration: 0.3, ease: [0.22, 1, 0.36, 1]}}
                       >
-                        <span className={`absolute -left-[7px] top-4 h-3 w-3 rounded-full border-2 border-[#0a0d16] ${tone.dot}`} />
+                        <span className={`absolute -left-[7px] top-4 h-3 w-3 rounded-full border-2 border-panel ${tone.dot}`} />
                         <article className="surface p-4">
                           <div className="flex items-start gap-3">
                             <div className={`mt-0.5 ${tone.icon}`}>
