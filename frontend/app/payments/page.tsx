@@ -202,7 +202,7 @@ export default function PaymentsPage() {
                     const state = statusResult(payment.status);
                     const on = payment.id === selectedId;
                     return (
-                      <tr key={payment.id} className={`is-link cursor-pointer ${on ? "[&>td]:bg-[rgb(var(--c-line)/0.05)]" : ""}`} onClick={() => select(on ? null : payment.id)}>
+                      <tr key={payment.id} className={`is-link cursor-pointer ${on ? "[&>td]:bg-[rgb(var(--c-violet)/0.14)]" : ""}`} onClick={() => select(on ? null : payment.id)}>
                         <td>
                           <button type="button" aria-pressed={on} onClick={(event) => { event.stopPropagation(); select(on ? null : payment.id); }} className="text-left font-medium text-fg">
                             {payment.serviceName}

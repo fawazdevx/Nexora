@@ -5,26 +5,28 @@
 /* Design tokens. Values match the redesign canvas; triplets feed Tailwind's alpha modifiers. */
 :root {
   color-scheme: dark;
-  --c-ground: 9 9 11;
-  --c-panel: 19 19 22;
-  --c-raised: 27 27 32;
-  --c-menu: 24 24 28;
-  --c-select: 38 38 45;
-  --c-text: 245 245 247;
-  --c-soft: 212 212 220;
-  --c-muted: 166 166 176;
-  --c-faint: 143 143 154;
-  --c-primary: 236 236 240;
-  --c-primary-hover: 255 255 255;
-  --c-on-primary: 9 9 11;
-  --c-violet: 143 107 255;
-  --c-violet-text: 183 162 255;
+  /* Surfaces carry a violet cast so the brand shows even where there is no accent. */
+  --c-ground: 13 10 24;
+  --c-panel: 24 19 40;
+  --c-raised: 33 27 54;
+  --c-menu: 29 23 48;
+  --c-select: 62 46 112;
+  --c-text: 246 244 252;
+  --c-soft: 218 212 238;
+  --c-muted: 174 166 200;
+  --c-faint: 152 144 180;
+  /* Primary actions are the brand violet; white text passes 4.5:1 on it. */
+  --c-primary: 124 77 255;
+  --c-primary-hover: 108 60 240;
+  --c-on-primary: 255 255 255;
+  --c-violet: 150 112 255;
+  --c-violet-text: 190 170 255;
   --c-green: 95 214 162;
   --c-amber: 245 184 61;
   --c-red: 255 143 163;
   --c-cyan: 125 211 252;
-  --c-line: 255 255 255;
-  --c-line-solid: 42 42 49;
+  --c-line: 205 192 255;
+  --c-line-solid: 50 42 78;
   --ground: rgb(var(--c-ground));
   --panel: rgb(var(--c-panel));
   --raised: rgb(var(--c-raised));
@@ -37,8 +39,8 @@
   --green: rgb(var(--c-green));
   --amber: rgb(var(--c-amber));
   --red: rgb(var(--c-red));
-  --tick: #232329;
-  --seal: #19171f;
+  --tick: #2e2648;
+  --seal: #241c3d;
   --on-green: #06170f;
   --on-red: #2a0710;
   --amber-fill: #f5b83d;
@@ -48,7 +50,7 @@
 /* Light values, applied to pages rebuilt on the new tokens (html.light). */
 html.light {
   color-scheme: light;
-  --c-ground: 244 244 246;
+  --c-ground: 246 244 252;
   --c-panel: 255 255 255;
   --c-raised: 244 244 247;
   --c-menu: 255 255 255;
@@ -57,8 +59,8 @@ html.light {
   --c-soft: 58 58 66;
   --c-muted: 90 90 101;
   --c-faint: 104 104 115;
-  --c-primary: 22 22 26;
-  --c-primary-hover: 53 53 61;
+  --c-primary: 109 66 240;
+  --c-primary-hover: 91 50 214;
   --c-on-primary: 255 255 255;
   --c-violet: 109 66 240;
   --c-violet-text: 91 50 214;
@@ -79,7 +81,13 @@ html.light {
 body {
   margin: 0;
   min-width: 320px;
-  background: var(--ground);
+  background-color: var(--ground);
+  /* One soft violet light from the top of the page; content stays on calm surfaces. */
+  background-image:
+    radial-gradient(1200px 560px at 50% -120px, rgb(var(--c-violet) / 0.30), transparent 72%),
+    radial-gradient(800px 480px at 100% 0, rgb(var(--c-violet) / 0.12), transparent 70%);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
   color: var(--text);
   font-family: Geist, system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 15px;
@@ -110,7 +118,18 @@ option {
   /* Panels: one quiet surface with an inset ring, used for things you act on. */
   .panel {
     @apply rounded-[20px] bg-panel p-5 md:p-6;
-    box-shadow: inset 0 0 0 1px rgb(var(--c-line) / 0.07);
+    background-image: linear-gradient(180deg, rgb(var(--c-violet) / 0.07), transparent 140px);
+    box-shadow: inset 0 0 0 1px rgb(var(--c-line) / 0.08);
+  }
+
+  /* The one figure a page is about sits on the brand colour. */
+  .brand-panel {
+    @apply rounded-[20px] p-6 md:p-8;
+    background-color: rgb(var(--c-panel));
+    background-image:
+      radial-gradient(520px 260px at 0% 0%, rgb(var(--c-violet) / 0.34), transparent 70%),
+      linear-gradient(135deg, rgb(var(--c-violet) / 0.16), rgb(var(--c-violet) / 0.03) 65%);
+    box-shadow: inset 0 0 0 1px rgb(var(--c-violet) / 0.32), 0 24px 60px -30px rgb(var(--c-violet) / 0.55);
   }
 
   .surface {
@@ -421,3 +440,4 @@ option {
     transition-duration: 0.01ms !important;
   }
 }
+

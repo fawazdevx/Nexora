@@ -111,7 +111,7 @@ export function JsonViewer({
   const tokens = tokenize(code, language);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-white/[0.1] bg-[#050813] shadow-neon">
+    <div className="overflow-hidden rounded-xl border border-white/[0.1] bg-ground shadow-neon">
       <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex items-center gap-1.5">

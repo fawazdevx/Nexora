@@ -71,7 +71,7 @@ export function CommandPalette({open, onClose}: {open: boolean; onClose: () => v
             transition={{duration: 0.18}}
           />
           <motion.div
-            className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-white/[0.12] bg-gradient-to-b from-[#0c101b] to-[#0a0d16] shadow-[0_30px_80px_rgba(0,0,0,0.6)]"
+            className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-white/[0.12] bg-menu shadow-[0_30px_80px_rgba(0,0,0,0.6)]"
             initial={{opacity: 0, y: -12, scale: 0.98}}
             animate={{opacity: 1, y: 0, scale: 1}}
             exit={{opacity: 0, y: -12, scale: 0.98}}

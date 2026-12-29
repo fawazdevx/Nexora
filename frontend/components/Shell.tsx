@@ -1,3 +1,4 @@
+import {Logo} from "@/components/Logo";
 import {useEffect, useState} from "react";
 import {Search} from "lucide-react";
 import {currentPath, navigateTo, NAVIGATE_EVENT, readNavigationPath} from "@/lib/router";
@@ -42,7 +43,7 @@ export function Shell({children}: {children: React.ReactNode}) {
 
   if (publicPage) {
     return (
-      <div className="min-h-screen bg-ground text-fg">
+      <div className="min-h-screen text-fg">
         {children}
         <Footer />
       </div>
@@ -50,18 +51,14 @@ export function Shell({children}: {children: React.ReactNode}) {
   }
 
   return (
-    <div className="min-h-screen bg-ground text-fg">
+    <div className="min-h-screen text-fg">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[80] focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-on-primary">
         Skip to content
       </a>
-      <header className="sticky top-0 z-30 border-b border-[rgb(var(--c-line)/0.07)] bg-ground/90 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-[rgb(var(--c-line)/0.08)] bg-ground/55 backdrop-blur-xl">
         <div className="px-4 md:px-8"><div className="mx-auto flex h-16 max-w-[1280px] items-center gap-6">
-          <a href="/home" onClick={(event) => navigate(event, "/home")} aria-label="Nexora overview" className="flex shrink-0 items-center gap-2.5 text-fg">
-            <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
-              <rect width="28" height="28" rx="7" fill="currentColor" />
-              <path d="M8 20.5V7.5h3.2l5.8 8.3V7.5h3v13h-3.1L11 12.1v8.4z" fill="rgb(var(--c-ground))" />
-            </svg>
-            <span className="text-[17px] font-semibold tracking-[-0.02em]">Nexora</span>
+          <a href="/home" onClick={(event) => navigate(event, "/home")} className="flex shrink-0 items-center text-fg">
+            <Logo size={30} compact />
           </a>
 
           <HeaderNav pathname={pathname} />

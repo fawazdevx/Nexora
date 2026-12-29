@@ -90,7 +90,7 @@ export default function HomePage() {
         <FirstAgent connected={isConnected} action={createButton} />
       ) : (
         <>
-          <section aria-labelledby="spend-title" className="mt-10">
+          <section aria-labelledby="spend-title" className="brand-panel mt-10">
             <h2 id="spend-title" className="text-[15px] font-medium text-soft">Spent today by all agents</h2>
             <p className="mt-1.5 flex flex-wrap items-baseline gap-x-3.5">
               <span className="text-[56px] font-medium leading-none tracking-[-0.06em] text-fg md:text-[76px]">{usdc(totalToday)}</span>

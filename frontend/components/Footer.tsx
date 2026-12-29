@@ -1,3 +1,4 @@
+import {Logo} from "@/components/Logo";
 import {useEffect, useState} from "react";
 import {GitFork, Mail} from "lucide-react";
 import {homeItem, navGroups, primaryNav} from "@/lib/data";
@@ -55,13 +56,7 @@ export function Footer() {
     <footer className="mt-8 border-t border-[rgb(var(--c-line)/0.07)] px-4 pb-10 pt-12 md:px-8">
       <div className="mx-auto flex max-w-[1280px] flex-wrap gap-x-16 gap-y-10">
         <div className="flex min-w-[240px] flex-[1_1_240px] flex-col gap-3 text-[14px]">
-          <span className="flex items-center gap-2.5 text-fg">
-            <svg width="22" height="22" viewBox="0 0 28 28" aria-hidden="true">
-              <rect width="28" height="28" rx="7" fill="currentColor" />
-              <path d="M8 20.5V7.5h3.2l5.8 8.3V7.5h3v13h-3.1L11 12.1v8.4z" fill="rgb(var(--c-ground))" />
-            </svg>
-            <span className="text-[16px] font-semibold tracking-[-0.02em]">Nexora</span>
-          </span>
+          <Logo size={26} />
           <p className="max-w-[280px] text-muted">USDC wallets with spending rules for AI agents, on Arc.</p>
           <span className="flex items-center gap-2 text-muted">
             <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${dotClass}`} />

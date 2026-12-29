@@ -149,7 +149,7 @@ function OverviewTab({agent, spent, waiting, snapshot, onChanged, onTab}: {
   return (
     <div className="flex flex-wrap items-start gap-x-14 gap-y-12">
       <div className="min-w-0 flex-[999_1_520px]">
-        <section aria-labelledby="today-title">
+        <section aria-labelledby="today-title" className="brand-panel">
           <h2 id="today-title" className="text-[15px] font-medium text-soft">Spent today</h2>
           <p className="mt-1.5 flex flex-wrap items-baseline gap-x-3.5">
             <span className="text-[56px] font-medium leading-none tracking-[-0.06em] text-fg">{usdc(spent)}</span>
