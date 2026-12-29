@@ -36,9 +36,9 @@ const sections = [
 ];
 
 const installCommands: Record<string, string> = {
-  npm: "npm install @nexorafi/x402@0.3",
-  pnpm: "pnpm add @nexorafi/x402@0.3",
-  yarn: "yarn add @nexorafi/x402@0.3"
+  npm: "npm install @nexorafi/x402@0.4",
+  pnpm: "pnpm add @nexorafi/x402@0.4",
+  yarn: "yarn add @nexorafi/x402@0.4"
 };
 
 const networks = [
@@ -287,13 +287,13 @@ export default function ApiDocsPage() {
   return (
     <div className="space-y-6 animate-fade-in">
       <PageHeader
-        kicker="Developer documentation · SDK v0.3 stable · v0.4 preview"
-        title="Build policy-aware x402 payments"
-        description="Use Nexora in APIs, SaaS products, games, marketplaces, and agent workflows across supported and integrated chains. This guide covers the SDK, facilitator API, application boundaries, and production controls."
+        kicker="Developer documentation"
+        title="API docs"
+        description="Install the SDK, put a price on a route, and settle USDC payments over x402. Covers the facilitator API, networks and security."
         action={
           <div className="flex flex-wrap gap-3">
             <a className="secondary-button" href="https://www.npmjs.com/package/@nexorafi/x402" target="_blank" rel="noreferrer">
-              npm v0.3 stable <ExternalLink size={15} />
+              npm v0.4 <ExternalLink size={15} />
             </a>
             <button className="action-button" onClick={() => navigateTo("/x402/playground")}>
               Open playground <ArrowRight size={16} />
@@ -302,7 +302,7 @@ export default function ApiDocsPage() {
         }
       />
 
-      <nav aria-label="Documentation sections" className="sticky top-[68px] z-20 -mx-1 flex gap-2 overflow-x-auto rounded-xl border border-white/[0.08] bg-[#0a0814]/90 px-2 py-2 backdrop-blur-xl scrollbar-hide">
+      <nav aria-label="Documentation sections" className="sticky top-[68px] z-20 -mx-1 flex gap-2 overflow-x-auto rounded-xl border border-white/[0.08] bg-ground/80 px-2 py-2 backdrop-blur-xl scrollbar-hide">
         {sections.map((section) => (
           <a
             key={section.id}
@@ -319,7 +319,7 @@ export default function ApiDocsPage() {
       </nav>
 
       <section className="grid gap-4 md:grid-cols-3">
-        <DocMetric icon={<Boxes size={18} />} label="Current npm release" value="SDK v0.3" href="https://www.npmjs.com/package/@nexorafi/x402" external />
+        <DocMetric icon={<Boxes size={18} />} label="Current npm release" value="SDK v0.4" href="https://www.npmjs.com/package/@nexorafi/x402" external />
         <DocMetric icon={<Code2 size={18} />} label="Protocol support" value="x402 v1 + v2" onClick={() => scrollToSection("sdk")} />
         <DocMetric icon={<Layers3 size={18} />} label="Primary network" value="Arc Testnet" onClick={() => scrollToSection("networks")} />
       </section>
@@ -329,7 +329,7 @@ export default function ApiDocsPage() {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <p className="section-kicker">Quickstart</p>
-              <span className="rounded-full border border-mint/25 bg-mint/10 px-2 py-0.5 text-[11px] font-semibold text-mint">v0.3 live on npm</span>
+              <span className="rounded-full border border-mint/25 bg-mint/10 px-2 py-0.5 text-[11px] font-semibold text-mint">v0.4 live on npm</span>
             </div>
             <h2 className="mt-2 text-2xl font-semibold text-white">Protect your first paid route</h2>
             <p className="muted-copy mt-3 max-w-3xl">
@@ -424,7 +424,7 @@ export default function ApiDocsPage() {
           </div>
         </div>
         <div className="mt-5">
-          <JsonViewer title={`${tab.label} · SDK v0.4 source preview`} language={tab.language} code={tab.code} maxHeight="620px" />
+          <JsonViewer title={`${tab.label} · SDK v0.4`} language={tab.language} code={tab.code} maxHeight="620px" />
         </div>
 
         <div className="mt-5 grid gap-4 lg:grid-cols-2">
@@ -596,7 +596,7 @@ export default function ApiDocsPage() {
           </div>
         </div>
         <div className="mt-6 grid gap-4 lg:grid-cols-3">
-          <FeatureCard title="Nexora Marketplace" copy="Nexora's code-defined services use standard Gateway x402 endpoints. Independent publishers can add verified ledger routes." />
+          <FeatureCard title="Nexora services" copy="Nexora's code-defined services use standard Gateway x402 endpoints. Independent publishers can add verified ledger routes." />
           <FeatureCard title="Circle Agent Stack" copy="External agents request Nexora approval, execute with their own Circle wallet, then submit a verifiable onchain receipt." />
           <FeatureCard title="Circle Gateway" copy="Gateway settles Nexora Nanopayments and unifies USDC liquidity across supported domains. Applications still own entitlement and reconciliation records." />
         </div>
@@ -681,7 +681,7 @@ function DocMetric({icon, label, value, href, onClick, external}: {icon: React.R
   const content = (
     <>
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.16em] text-orchid">{icon}{label}</div>
+        <div className="flex items-center gap-2 text-sm font-medium text-muted">{icon}{label}</div>
         {interactive ? <ArrowUpRight size={15} className="text-slate-600 transition group-hover:text-orchid" /> : null}
       </div>
       <p className="mt-3 text-2xl font-semibold text-white">{value}</p>
@@ -757,7 +757,7 @@ function CopyPill({text}: {text: string}) {
     }
   }
   return (
-    <button type="button" onClick={copy} className="inline-flex max-w-full items-center gap-3 rounded-lg border border-white/[0.1] bg-[#050813] px-4 py-2 font-mono text-sm text-slate-200 transition hover:border-plasma/40">
+    <button type="button" onClick={copy} className="inline-flex max-w-full items-center gap-3 rounded-lg border border-white/[0.1] bg-ground px-4 py-2 font-mono text-sm text-slate-200 transition hover:border-plasma/40">
       <span className="text-slate-500">$</span>
       <span className="truncate">{text}</span>
       <span className="ml-1 text-slate-500">{copied ? <Check size={14} className="text-mint" /> : <Copy size={14} />}</span>

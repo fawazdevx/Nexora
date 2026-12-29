@@ -129,8 +129,8 @@ export default function DeveloperDashboardPage() {
     <div className="space-y-5">
       <PageHeader
         kicker="Developer dashboard"
-        title="Hosted x402 revenue"
-        description="Track published APIs, service revenue, facilitator fees, and active escrows."
+        title="Developer console"
+        description="Your x402 endpoints, what they earned and every paid call they settled."
         action={
           <div className="flex flex-wrap gap-2">
             <button className="secondary-button" onClick={() => void load()} disabled={refreshing}><RefreshCw size={16} className={refreshing ? "animate-spin" : ""} /> Refresh</button>
@@ -209,7 +209,7 @@ export default function DeveloperDashboardPage() {
                     className="w-full rounded-t bg-gradient-to-t from-plasma/60 to-mint/80 transition-all duration-200 group-hover:from-plasma group-hover:to-mint"
                     style={{height: `${Math.max(2, (day.net / peak) * 100)}%`}}
                   />
-                  <div className="pointer-events-none absolute bottom-full mb-1 hidden whitespace-nowrap rounded-md border border-white/10 bg-[#0c0f18] px-2 py-1 text-[11px] text-white shadow-lg group-hover:block">
+                  <div className="pointer-events-none absolute bottom-full mb-1 hidden whitespace-nowrap rounded-md border border-white/10 bg-menu px-2 py-1 text-[11px] text-white shadow-lg group-hover:block">
                     {day.label} · ${day.net.toFixed(2)}
                   </div>
                 </div>
@@ -262,7 +262,7 @@ export default function DeveloperDashboardPage() {
             <div className="flex min-w-0 items-center gap-3">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber/30 bg-amber/10 text-amber"><Crown size={22} /></span>
               <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-wider text-amber">Top performer</p>
+                <p className="text-xs font-semibold text-amber">Top performer</p>
                 <p className="truncate text-lg font-bold text-white">{topPerformer.service.name}</p>
               </div>
             </div>
@@ -354,7 +354,7 @@ export default function DeveloperDashboardPage() {
             <ol className="relative ml-1.5 border-l border-white/[0.1]">
               {feed.slice(0, 8).map((payment) => (
                 <li key={payment.id} className="relative mb-3 pl-6 last:mb-0">
-                  <span className="absolute -left-[7px] top-3.5 h-3 w-3 rounded-full border-2 border-[#12101b] bg-mint" />
+                  <span className="absolute -left-[7px] top-3.5 h-3 w-3 rounded-full border-2 border-panel bg-mint" />
                   <div className="surface flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
                     <div className="min-w-0">
                       <p className="truncate font-semibold text-white">{payment.serviceName}</p>

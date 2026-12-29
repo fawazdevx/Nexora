@@ -47,7 +47,7 @@ export default function ReputationPage() {
   const factors = [
     {label: "Successful payments", value: reputation?.successfulPayments ?? 0, icon: Coins},
     {label: "Completed agent tasks", value: reputation?.completedTasks ?? 0, icon: CheckCircle2},
-    {label: "Marketplace activity", value: reputation?.marketplaceSales ?? 0, icon: Store},
+    {label: "Services sold", value: reputation?.marketplaceSales ?? 0, icon: Store},
     {label: "Ecosystem contributions", value: reputation?.ecosystemContributions ?? 0, icon: Sparkles}
   ];
   const totalActivity = factors.reduce((total, factor) => total + factor.value, 0);
@@ -57,7 +57,7 @@ export default function ReputationPage() {
       <PageHeader
         kicker="Operator reputation"
         title="Reputation scorecard"
-        description="Reputation accumulates from settled payments, completed tasks, marketplace activity, and ecosystem contributions."
+        description="Reputation accumulates from settled payments, completed tasks, services sold, and ecosystem contributions."
       />
 
       {snapshot.isError && address ? (
@@ -76,7 +76,7 @@ export default function ReputationPage() {
         <div className="panel flex flex-col items-center text-center">
           <ScoreGauge score={score} max={gaugeMax} loading={loading} />
           <div className="mt-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-orchid">{current.name} tier</p>
+            <p className="text-sm font-semibold text-orchid">{current.name} tier</p>
             {reputation?.verifiedBuilder ? (
               <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-mint/25 bg-mint/10 px-3 py-1 text-xs font-bold text-mint">
                 <BadgeCheck size={13} /> Verified builder
@@ -134,7 +134,7 @@ export default function ReputationPage() {
                 </div>
               </>
             ) : (
-              <p className="mt-2 text-sm text-slate-500">No activity recorded yet. Settle payments, complete tasks, and publish services to build reputation.</p>
+              <p className="mt-2 text-sm text-slate-500">No activity recorded yet. Settle payments and complete tasks to build reputation.</p>
             )}
           </div>
         </div>

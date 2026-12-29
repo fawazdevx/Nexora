@@ -414,8 +414,8 @@ export default function X402PlaygroundPage() {
     <div className="space-y-6 animate-fade-in">
       <PageHeader
         kicker="x402 facilitator"
-        title="Facilitator console"
-        description="Monitor supported x402 configuration, verify signed USDC authorizations, test settlement, and inspect live facilitator events."
+        title="x402 playground"
+        description="Pay a real x402 endpoint on Arc Testnet, one step at a time, and see each request and response."
         action={
           <div className="flex flex-wrap gap-2">
             <button className="secondary-button" onClick={() => void refresh()} disabled={refreshing}>
@@ -619,7 +619,7 @@ export default function X402PlaygroundPage() {
             value={requestText}
             onChange={(event) => setRequestText(event.target.value)}
             spellCheck={false}
-            className="mt-4 min-h-[320px] w-full rounded-xl border border-white/[0.1] bg-[#050813] p-4 font-mono text-[13px] leading-6 text-slate-200 outline-none transition focus:border-plasma/50"
+            className="mt-4 min-h-[320px] w-full rounded-xl border border-white/[0.1] bg-ground p-4 font-mono text-[13px] leading-6 text-slate-200 outline-none transition focus:border-plasma/50"
           />
           {jsonError ? <p className="mt-2 text-xs font-medium text-magenta">Invalid JSON: {jsonError}</p> : null}
         </div>
@@ -657,7 +657,7 @@ export default function X402PlaygroundPage() {
             value={settleText}
             onChange={(event) => setSettleText(event.target.value)}
             spellCheck={false}
-            className="mt-4 min-h-[320px] w-full rounded-xl border border-white/[0.1] bg-[#050813] p-4 font-mono text-[13px] leading-6 text-slate-200 outline-none transition focus:border-plasma/50"
+            className="mt-4 min-h-[320px] w-full rounded-xl border border-white/[0.1] bg-ground p-4 font-mono text-[13px] leading-6 text-slate-200 outline-none transition focus:border-plasma/50"
           />
           {settleJsonError ? <p className="mt-2 text-xs font-medium text-magenta">Invalid JSON: {settleJsonError}</p> : null}
         </div>
@@ -721,7 +721,7 @@ export default function X402PlaygroundPage() {
             <select
               value={filter}
               onChange={(event) => setFilter(event.target.value as EventFilter)}
-              className="h-10 rounded-lg border border-white/[0.1] bg-[#0b1020] px-3 text-sm font-medium text-slate-200 outline-none transition focus:border-plasma/45"
+              className="h-10 rounded-lg border border-white/[0.1] bg-raised px-3 text-sm font-medium text-slate-200 outline-none transition focus:border-plasma/45"
             >
               <option value="all">All events</option>
               <option value="verify">Verify</option>
@@ -781,7 +781,7 @@ function MiniFact({icon, label, value}: {icon: React.ReactNode; label: string; v
     <div className="surface px-4 py-3">
       <div className="flex items-center gap-2 text-slate-400">
         {icon}
-        <span className="text-xs font-semibold uppercase tracking-wider">{label}</span>
+        <span className="text-xs font-semibold">{label}</span>
       </div>
       <p className="mt-2 font-semibold text-white">{value}</p>
     </div>

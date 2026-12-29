@@ -12,7 +12,11 @@ class ApiResponseError extends Error {
 
 async function parseResponse<T>(response: Response): Promise<T> {
   const raw = await response.text().catch(() => "");
-  const data = raw ? tryParseJson(raw) : {};
+  const parsed = raw ? tryParseJson(raw) : {};
+  // A successful answer that is not JSON (an HTML page from a wrong API URL,
+  // say) is not data: treat it as a connection problem instead of passing it on.
+  if (response.ok && parsed === null) throw new Error(CONNECTION_ERROR);
+  const data = parsed ?? {};
   if (!response.ok) {
     const message =
       typeof data?.error === "string"
@@ -527,6 +531,6 @@ function tryParseJson(raw: string) {
   try {
     return JSON.parse(raw) as Record<string, unknown>;
   } catch {
-    return {};
+    return null;
   }
 }

@@ -328,7 +328,7 @@ export default function RevenuePage() {
             ))}
           </div>
 
-          {dashboard && dashboard.feeReceipts.length === 0 ? (
+          {dashboard && (dashboard.feeReceipts ?? []).length === 0 ? (
             <p className="py-5 text-sm text-slate-400">No fee receipts yet. Marketplace settlements and released escrows will appear here.</p>
           ) : null}
         </div>

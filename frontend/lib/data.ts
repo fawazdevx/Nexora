@@ -61,11 +61,11 @@ export const navGroups: NavGroup[] = [
     label: "Account",
     menu: true,
     items: [
-      {href: "/settings/notifications", label: "Notifications", icon: Bell, description: "Where and when to alert you"},
-      {href: "/identity", label: "Identity", icon: KeyRound, description: "Your Arc name"},
-      {href: "/reputation", label: "Reputation", icon: ShieldCheck, description: "Your operator score"},
-      {href: "/revenue", label: "Revenue", icon: Landmark, description: "Treasury fees against gross volume"},
-      {href: "/admin/deployments", label: "Deployments", icon: Network, description: "Contract deployment status"}
+      {href: "/settings?tab=notifications", label: "Notifications", icon: Bell, description: "Where and when to alert you"},
+      {href: "/settings?tab=identity", label: "Identity", icon: KeyRound, description: "Your Arc name"},
+      {href: "/settings?tab=reputation", label: "Reputation", icon: ShieldCheck, description: "Your operator score"},
+      {href: "/settings?tab=platform", label: "Revenue", icon: Landmark, description: "Treasury fees against gross volume"},
+      {href: "/settings?tab=platform#deploy-title", label: "Deployments", icon: Network, description: "Contract deployment status"}
     ]
   },
   {
@@ -82,7 +82,8 @@ export const navGroups: NavGroup[] = [
 /** Flat list (Home first) for the command palette and breadcrumb lookups. */
 export const allNavItems: NavLeaf[] = [homeItem, ...primaryNav, ...navGroups.flatMap((group) => group.items)];
 
-export function isNavActive(pathname: string, href: string) {
+export function isNavActive(pathname: string, rawHref: string) {
+  const href = rawHref.split(/[?#]/)[0];
   if (href === "/home") return pathname === "/home" || pathname === "/app" || pathname === "/";
   return pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
 }
