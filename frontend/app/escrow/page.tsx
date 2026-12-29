@@ -223,8 +223,8 @@ export default function EscrowPage() {
     <div className="space-y-5">
       <PageHeader
         kicker="Agent escrow"
-        title="USDC work agreements"
-        description="Hold USDC for a task, let the worker submit proof, then release payment after review."
+        title="Escrow"
+        description="Hold USDC for a piece of work. The worker submits proof, you check it, then release the payment."
       />
 
       <div className="grid gap-3 sm:grid-cols-3">

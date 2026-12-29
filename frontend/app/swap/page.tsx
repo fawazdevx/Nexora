@@ -253,8 +253,8 @@ export default function SwapPage() {
     <div className="space-y-6 animate-fade-in">
       <PageHeader
         kicker="DEX aggregator"
-        title="Swap on Arc"
-        description="Preview integrated Arc liquidity venues and execute the best verified route from your wallet."
+        title="Swap"
+        description="Compare live routes on Arc Testnet, then swap from your own wallet. Nexora never holds your tokens."
       />
 
       <section className="grid gap-6 lg:grid-cols-[minmax(0,540px)_1fr]">
@@ -531,7 +531,7 @@ function TokenPicker({value, onChange}: {value: XyloNetSwapToken; onChange: (val
             <div
               ref={menuRef}
               style={{top: coords.top, left: coords.left, width: MENU_WIDTH}}
-              className="fixed z-[80] overflow-hidden rounded-xl border border-white/[0.12] bg-gradient-to-b from-[#0c101b] to-[#0a0d16] p-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.5)] backdrop-blur-2xl"
+              className="fixed z-[80] overflow-hidden rounded-xl border border-white/[0.12] bg-menu p-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.5)] backdrop-blur-2xl"
             >
               {tokens.map((token) => {
                 const active = token === value;

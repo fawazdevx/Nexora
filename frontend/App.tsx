@@ -26,6 +26,16 @@ const NotificationsSettingsPage = lazy(() => import("@/app/settings/notification
 const PoliciesPage = lazy(() => import("@/app/settings/policies/page"));
 const PerpsPage = lazy(() => import("@/app/perps/page"));
 const NotFoundPage = lazy(() => import("@/app/not-found/page"));
+const SettingsPage = lazy(() => import("@/app/settings/page"));
+
+/** Account pages moved into Settings tabs; old links land on the matching tab. */
+const legacyRedirects: Record<string, string> = {
+  "/settings/notifications": "/settings?tab=notifications",
+  "/identity": "/settings?tab=identity",
+  "/reputation": "/settings?tab=reputation",
+  "/revenue": "/settings?tab=platform",
+  "/admin/deployments": "/settings?tab=platform"
+};
 
 const routes: Record<string, React.ComponentType> = {
   "/": LandingPage,
@@ -48,6 +58,7 @@ const routes: Record<string, React.ComponentType> = {
   "/identity": IdentityPage,
   "/reputation": ReputationPage,
   "/settings/notifications": NotificationsSettingsPage,
+  "/settings": SettingsPage,
   "/settings/policies": PoliciesPage,
   "/perps": PerpsPage,
   "/maintenance": MaintenancePage
@@ -67,6 +78,12 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const moved = legacyRedirects[pathname];
+    if (moved) {
+      window.history.replaceState({}, "", moved + window.location.hash);
+      setPathname("/settings");
+      return;
+    }
     if (pathname === "/app") {
       window.history.replaceState({}, "", "/home");
       setPathname("/home");
@@ -78,7 +95,7 @@ export default function App() {
     }
   }, [pathname]);
 
-  const Page = useMemo(() => routes[pathname] ?? null, [pathname]);
+  const Page = useMemo(() => (legacyRedirects[pathname] ? RouteFallback : routes[pathname] ?? null), [pathname]);
 
   const receiptMatch = pathname.match(/^\/receipts\/([^/]+)$/);
   const agentMatch = pathname.match(/^\/agents\/([^/]+)$/);

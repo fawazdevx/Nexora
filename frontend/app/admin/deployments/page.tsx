@@ -108,7 +108,7 @@ export default function DeploymentDashboardPage() {
         <Metric icon={<Landmark size={18} />} label="Treasury fees" value={usd(dashboard?.treasury.totalPlatformRevenueUsdc)} />
         <Metric icon={<ReceiptText size={18} />} label="Marketplace fees" value={usd(dashboard?.treasury.marketplaceFeesUsdc)} />
         <Metric icon={<ShieldCheck size={18} />} label="Escrow fees" value={usd(dashboard?.treasury.escrowFeesUsdc)} />
-        <Metric icon={<Network size={18} />} label="Deployed chains" value={dashboard?.chains.length ?? 0} />
+        <Metric icon={<Network size={18} />} label="Deployed chains" value={dashboard?.chains?.length ?? 0} />
       </section>
 
       <section className="grid gap-5 xl:grid-cols-[1fr_360px]">
