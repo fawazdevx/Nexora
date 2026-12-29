@@ -441,3 +441,76 @@ option {
   }
 }
 
+/* Landing: the policy gate scene. */
+.gate-frame {
+  background-color: rgb(var(--c-panel));
+  background-image:
+    radial-gradient(rgb(var(--c-line) / 0.07) 1px, transparent 1.2px),
+    radial-gradient(420px 300px at 50% 45%, rgb(var(--c-violet) / 0.22), transparent 70%);
+  background-size: 22px 22px, auto;
+  box-shadow: inset 0 0 0 1px rgb(var(--c-violet) / 0.3), 0 40px 120px -40px rgb(var(--c-violet) / 0.6);
+}
+
+.gate-spin {
+  animation: gate-spin 9s linear infinite;
+}
+
+@keyframes gate-spin {
+  to { transform: rotate(360deg); }
+}
+
+.gate-approve {
+  animation: gate-pop 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both, gate-ring 1.6s ease-out 320ms infinite;
+}
+
+@keyframes gate-pop {
+  from { opacity: 0; transform: translateY(6px) scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes gate-ring {
+  0% { box-shadow: 0 0 0 0 rgb(var(--c-amber) / 0.55); }
+  100% { box-shadow: 0 0 0 14px rgb(var(--c-amber) / 0); }
+}
+
+.gate-receipt {
+  animation: gate-in 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes gate-in {
+  from { opacity: 0; transform: translateX(-8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* The hero headline: one light falling across it, settling in once, line by line. */
+.hero-title .hero-line {
+  background: linear-gradient(180deg, rgb(var(--c-text)) 30%, rgb(var(--c-violet-text)) 135%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hero-line {
+  display: block;
+  animation: hero-rise 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes hero-rise {
+  from { opacity: 0; transform: translateY(0.35em); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+
+/* On phones the scene is drawn at about half size: larger labels, price only in the pill. */
+.gate-short { display: none; }
+
+@media (max-width: 639px) {
+  .gate-label { font-size: 18px; }
+  .gate-long { display: none; }
+  .gate-short { display: inline; }
+  .gate-path { display: none; }
+  .gate-price { font-size: 22px; transform: translateX(-60px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gate-spin, .gate-approve, .gate-receipt, .hero-line { animation: none; }
+}

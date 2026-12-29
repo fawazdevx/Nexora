@@ -1,736 +1,242 @@
-import {useEffect, useRef, useState} from "react";
-import {MotionConfig, motion, useReducedMotion, useScroll, useSpring} from "framer-motion";
-import toast from "react-hot-toast";
-import {
-  ArrowRight,
-  Bot,
-  ChartNoAxesCombined,
-  Check,
-  Code2,
-  Copy,
-  FileText,
-  Landmark,
-  LockKeyhole,
-  Network,
-  RadioTower,
-  ShieldCheck,
-  WalletCards
-} from "lucide-react";
-import {navigateTo} from "@/lib/router";
 import {usePlatformSnapshot} from "@/hooks/useAppSnapshot";
-import {AgentMesh} from "@/components/AgentMesh";
-import {StatMetric} from "@/components/StatMetric";
-import {PolicyFlowDemo} from "@/components/PolicyFlowDemo";
-import {listServiceContactHref} from "@/lib/data";
+import {navigateTo} from "@/lib/router";
+import {Logo} from "@/components/Logo";
+import {Result, type ResultKind} from "@/components/ui";
+import {PolicyGate} from "@/components/landing/PolicyGate";
 
-function navigate(event: React.MouseEvent<HTMLAnchorElement>, href: string) {
+const CONTACT = "mailto:nexora.protocol@gmail.com";
+
+function go(event: React.MouseEvent<HTMLAnchorElement>, href: string) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
   event.preventDefault();
   navigateTo(href);
 }
 
-const reveal = {
-  hidden: {opacity: 0, y: 18},
-  visible: {opacity: 1, y: 0}
-};
-
-function Reveal({children, className = "", id}: {children: React.ReactNode; className?: string; id?: string}) {
+function Link({href, className, children}: {href: string; className?: string; children: React.ReactNode}) {
+  const external = href.startsWith("mailto:") || href.startsWith("http");
   return (
-    <motion.section
-      id={id}
-      className={className}
-      variants={reveal}
-      initial="hidden"
-      whileInView="visible"
-      viewport={{once: true, margin: "-80px"}}
-      transition={{duration: 0.5, ease: [0.22, 1, 0.36, 1]}}
-    >
+    <a href={href} className={className} onClick={external ? undefined : (event) => go(event, href)}>
       {children}
-    </motion.section>
-  );
-}
-
-/** Mono eyebrow with a leading dash rule — the small technical label above each section. */
-function Eyebrow({children}: {children: React.ReactNode}) {
-  return (
-    <p className="flex items-center gap-3 font-mono text-xs uppercase tracking-[0.22em] text-orchid">
-      <span className="h-px w-8 bg-orchid/40" />
-      {children}
-    </p>
-  );
-}
-
-/** Oversized section headline: bright lead line + dimmed second line, both closing with a period. */
-function SectionHeading({lead, dim, size = "lg"}: {lead: string; dim?: string; size?: "lg" | "md" | "sm"}) {
-  const scale = size === "lg" ? "text-[2.25rem] md:text-5xl lg:text-[3.25rem]" : size === "md" ? "text-[2.1rem] md:text-[2.75rem]" : "text-3xl md:text-[2.4rem]";
-  return (
-    <h2 className={`mt-5 font-semibold tracking-[-0.035em] text-white ${scale}`} style={{lineHeight: 1.06, textWrap: "balance"}}>
-      {lead}
-      {dim ? (
-        <>
-          <br />
-          <span className="text-slate-500">{dim}</span>
-        </>
-      ) : null}
-    </h2>
-  );
-}
-
-const capabilities = [
-  {
-    title: "Agent wallet policies",
-    copy: "Create agent wallets, set daily limits, transaction caps, contract allowlists, and recipient allowlists before agents spend.",
-    icon: ShieldCheck
-  },
-  {
-    title: "x402 API payments",
-    copy: "Protect API endpoints with the Nexora SDK and settle per-request USDC payments through the facilitator.",
-    icon: RadioTower
-  },
-  {
-    title: "Escrow for work",
-    copy: "Hold USDC for service work, track deliverables, verify completion, and route platform fees to treasury.",
-    icon: LockKeyhole
-  },
-  {
-    title: "Arc Swap + Save/Earn",
-    copy: "Compare Arc liquidity routes and route USDC into Save/Earn opportunities. These flows currently run on Arc only.",
-    icon: ChartNoAxesCombined
-  }
-];
-
-const userSteps = [
-  "Connect wallet",
-  "Create agent wallet",
-  "Save spending policy",
-  "Pay for services, use escrow, swap, or Save/Earn"
-];
-
-
-/** Real Nexora stack — rendered as wordmarks in the marquee (no third-party logo assets are invented). */
-const stack: Array<[string, string]> = [
-  ["Circle", "Agent wallets"],
-  ["Arc", "Primary network"],
-  ["USDC", "Settlement asset"],
-  ["x402", "Payment protocol"],
-  ["ERC-3009", "Authorization transfers"],
-  ["wagmi", "Wallet hooks"],
-  ["viem", "EVM client"],
-  ["@nexorafi/x402", "SDK"]
-];
-
-// Usage — the app is free; agents pay per call to consume paid APIs; publishers earn per call.
-const usage: Array<{name: string; price: string; note: string; icon: typeof Network; points: string[]}> = [
-  {
-    name: "Use the app",
-    price: "Free",
-    note: "on Arc Testnet",
-    icon: WalletCards,
-    points: [
-      "Connect a wallet and create agent wallets",
-      "Set daily limits, transaction caps, and allowlists",
-      "Use escrow, Arc swap, and Save/Earn",
-      "No subscription required to start"
-    ]
-  },
-  {
-    name: "Agents pay per call",
-    price: "Per request",
-    note: "in USDC",
-    icon: Bot,
-    points: [
-      "Agent wallets pay per request to call paid APIs",
-      "Each call is checked against its policy first",
-      "Daily caps, transaction caps, and allowlists apply",
-      "Authorized and settled through the x402 facilitator"
-    ]
-  },
-  {
-    name: "Sell your API",
-    price: "You set the price",
-    note: "per request, in USDC",
-    icon: RadioTower,
-    points: [
-      "Price each endpoint in USDC",
-      "Protect routes with @nexorafi/x402",
-      "Nexora takes 2% of settled volume to treasury",
-      "You are the payee — you keep the net",
-      "Want it listed on Nexora? Contact the team"
-    ]
-  }
-];
-
-// Optional subscriptions — real USDC plans (paid to treasury) that unlock features.
-const plans: Array<{name: string; price: string; note: string; points: string[]}> = [
-  {
-    name: "Developer analytics",
-    price: "29 USDC",
-    note: "per month",
-    points: [
-      "Per-service gross, fee, and net revenue",
-      "Paid execution receipts with x402 links",
-      "Builder revenue dashboard"
-    ]
-  },
-  {
-    name: "Premium agent automation",
-    price: "49 USDC",
-    note: "per month",
-    points: [
-      "Weekly and monthly spending budgets",
-      "Cooldowns, expiry, and max API unit limits",
-      "On-chain policy enforcement for payments"
-    ]
-  },
-  {
-    name: "Enterprise wallet policy",
-    price: "299 USDC",
-    note: "per month",
-    points: [
-      "Multi-agent policy management",
-      "Compliance export",
-      "Team review workflow"
-    ]
-  }
-];
-
-const navLinks = [
-  {id: "platform", label: "Platform"},
-  {id: "developers", label: "Developers"},
-  {id: "stack", label: "Stack"},
-  {id: "fees", label: "Fees"},
-  {id: "security", label: "Security"}
-];
-
-/** Install commands per package manager — swapped by the tabs above the code window. */
-const PKGS = {npm: "npm install", pnpm: "pnpm add", yarn: "yarn add", bun: "bun add"} as const;
-type Pkg = keyof typeof PKGS;
-
-const CODE_BODY = `import { nexoraX402 } from "@nexorafi/x402";
-
-app.get("/paid-report",
-  nexoraX402({
-    facilitatorUrl: "https://nexorafibackend.vercel.app",
-    payTo: "0xYourPublisherWallet",
-    asset: "0x3600000000000000000000000000000000000000",
-    price: "0.05",
-    network: "arc-testnet"
-  }),
-  (_req, res) => res.json({ ok: true })
-);`;
-
-export default function LandingPage() {
-  const snapshot = usePlatformSnapshot();
-  const loading = snapshot.isLoading;
-  const stats = snapshot.data?.stats;
-  const services = snapshot.data?.services.length ?? 0;
-  const agentWallets = stats?.agentWallets ?? 0;
-  const settled = stats?.usdcSettled ?? 0;
-  const policySaves = stats?.policySaves ?? 0;
-
-  const activeSection = useActiveSection(navLinks.map((link) => link.id));
-
-  // Thin scroll-progress bar pinned under the header.
-  const {scrollYProgress} = useScroll();
-  const progress = useSpring(scrollYProgress, {stiffness: 120, damping: 30, mass: 0.3});
-
-
-  return (
-    <MotionConfig reducedMotion="user">
-    <div className="relative min-h-screen overflow-hidden bg-[#06070b] text-slate-100">
-      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_78%_12%,rgba(155,92,246,0.14),transparent_42%),radial-gradient(ellipse_at_12%_48%,rgba(110,231,183,0.055),transparent_38%),linear-gradient(180deg,#090712_0%,#06070b_54%,#06070b_100%)]" />
-      <div className="aurora pointer-events-none fixed inset-0 opacity-45" />
-      <div className="grain pointer-events-none fixed inset-0" />
-
-      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#06070b]/88 px-4 py-4 backdrop-blur-xl md:px-6">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4">
-          <a href="/" onClick={(event) => navigate(event, "/")} className="flex items-center transition hover:opacity-90">
-            <img src="/nexora-wordmark-tight.png" alt="Nexora" className="h-8 w-auto" />
-          </a>
-          <nav className="hidden items-center gap-7 text-base font-medium text-slate-400 lg:flex">
-            {navLinks.map((link) => (
-              <a
-                key={link.id}
-                href={`#${link.id}`}
-                className={`relative transition hover:text-white ${activeSection === link.id ? "text-white" : ""}`}
-              >
-                {link.label}
-                {activeSection === link.id && (
-                  <motion.span
-                    layoutId="nav-active"
-                    className="absolute -bottom-1.5 left-0 right-0 h-0.5 rounded-full bg-gradient-to-r from-plasma to-mint"
-                  />
-                )}
-              </a>
-            ))}
-          </nav>
-          <div className="flex items-center gap-3">
-            <a href="/docs/api" onClick={(event) => navigate(event, "/docs/api")} className="secondary-button hidden min-h-10 px-4 py-2 text-sm sm:inline-flex">
-              Docs
-            </a>
-            <a href="/home" onClick={(event) => navigate(event, "/home")} className="action-button min-h-10 px-4 py-2 text-sm">
-              Launch App
-              <ArrowRight size={15} />
-            </a>
-          </div>
-        </div>
-        <motion.div
-          className="absolute bottom-0 left-0 right-0 h-px origin-left bg-gradient-to-r from-plasma via-orchid to-mint"
-          style={{scaleX: progress}}
-        />
-      </header>
-
-      <main className="relative z-10">
-        <section className="relative mx-auto grid min-h-[calc(100vh-72px)] max-w-[1440px] items-center gap-12 px-4 py-16 md:px-6 lg:grid-cols-[1fr_440px]">
-          <AgentMesh />
-          <motion.div className="relative" initial={{opacity: 0, y: 20}} animate={{opacity: 1, y: 0}} transition={{duration: 0.55}}>
-            <div className="inline-flex items-center gap-2 rounded-md border border-mint/20 bg-mint/10 px-4 py-2 text-[15px] font-semibold text-mint">
-              <span className="inline-flex h-2 w-2 rounded-full bg-mint" aria-hidden="true" />
-              Built for Arc USDC workflows
-            </div>
-            <h1 className="mt-7 max-w-4xl text-[clamp(2.8rem,5.2vw,4.75rem)] font-semibold leading-[0.98] tracking-[-0.045em] text-white" style={{textWrap: "balance"}}>
-              The financial control layer
-              <span className="block bg-gradient-to-r from-orchid via-plasma to-mint bg-clip-text text-transparent">for AI agents</span>
-              <span className="block text-slate-500">and USDC applications.</span>
-            </h1>
-            <p className="mt-6 max-w-2xl text-xl leading-8 text-slate-300/90">
-              Create Circle agent wallets, set spending policies and approval queues, charge for your own APIs with x402, manage escrow, and use Arc USDC across Gateway, swap, and Save/Earn.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <a href="/home" onClick={(event) => navigate(event, "/home")} className="action-button px-6">
-                Launch App
-                <ArrowRight size={17} />
-              </a>
-              <a href="/docs/api" onClick={(event) => navigate(event, "/docs/api")} className="secondary-button px-6">
-                Read Docs
-                <FileText size={17} />
-              </a>
-            </div>
-
-            <div className="mt-10 max-w-3xl">
-              <p className="mb-3 flex items-center gap-2 text-[13px] font-medium text-slate-400">
-                <span className="relative flex h-1.5 w-1.5">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mint opacity-75" />
-                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-mint" />
-                </span>
-                Live on Arc Testnet
-              </p>
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                <StatMetric value={settled} prefix="$" decimals={2} label="Settled volume" loading={loading} accent />
-                <StatMetric value={services} label="Listed services" loading={loading} />
-                <StatMetric value={agentWallets} label="Agent wallets" loading={loading} />
-                <StatMetric value={policySaves} label="Policies saved" loading={loading} />
-              </div>
-            </div>
-          </motion.div>
-
-          <motion.aside
-            className="relative overflow-hidden rounded-lg border border-white/[0.1] bg-gradient-to-br from-panel/88 to-panel/72 shadow-neon backdrop-blur-2xl"
-            initial={{opacity: 0, y: 20}}
-            animate={{opacity: 1, y: 0}}
-            transition={{duration: 0.55, delay: 0.1}}
-          >
-            <div className="p-5 sm:p-6">
-              <PolicyFlowDemo />
-            </div>
-          </motion.aside>
-        </section>
-
-        <Reveal id="platform" className="mx-auto max-w-[1440px] px-4 py-14 md:px-6">
-          <div className="mb-10 max-w-3xl">
-            <Eyebrow>What Nexora does</Eyebrow>
-            <SectionHeading lead="A control plane for agent payments." dim="USDC services, under your rules." />
-          </div>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {/* Feature cell spans two columns and three rows; the other capabilities stack beside it. */}
-            <article className="bento-feature flex flex-col justify-between md:col-span-2 xl:row-span-3">
-              <div>
-                <div className="mb-5 flex items-center justify-between">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-mint/20 bg-mint/10 text-mint">
-                    <ShieldCheck size={22} />
-                  </div>
-                </div>
-                <h3 className="text-2xl font-semibold text-white">{capabilities[0].title}</h3>
-                <p className="mt-3 max-w-xl text-[15px] leading-7 text-slate-300/90">{capabilities[0].copy}</p>
-              </div>
-              <div className="mt-6 flex flex-wrap gap-2">
-                {["Daily limits", "Transaction caps", "Contract allowlists", "Recipient allowlists"].map((tag) => (
-                  <span key={tag} className="status-pill text-mint/90">{tag}</span>
-                ))}
-              </div>
-            </article>
-            {capabilities.slice(1).map((item) => {
-              const Icon = item.icon;
-              return (
-                <article key={item.title} className="panel flex items-start gap-4">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-orchid">
-                    <Icon size={20} aria-hidden="true" />
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="text-lg font-semibold text-white">{item.title}</h3>
-                    <p className="mt-2 text-sm leading-6 text-slate-400">{item.copy}</p>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </Reveal>
-
-        <Reveal id="developers" className="mx-auto grid max-w-[1440px] gap-5 px-4 py-14 md:px-6 lg:grid-cols-[0.9fr_1.1fr]">
-          <div className="panel">
-            <Eyebrow>For developers</Eyebrow>
-            <SectionHeading lead="Monetize API routes with x402." dim="Settle per request in USDC." size="md" />
-            <p className="muted-copy mt-5">
-              Use the Nexora SDK to return payment requirements, verify signed payment headers, settle USDC payments, and serve paid responses.
-            </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <a href="/docs/api" onClick={(event) => navigate(event, "/docs/api")} className="action-button">SDK Docs</a>
-              <a href="/x402/playground" onClick={(event) => navigate(event, "/x402/playground")} className="secondary-button">x402 Playground</a>
-            </div>
-          </div>
-          <CodeWindow />
-        </Reveal>
-
-        <Reveal id="users" className="mx-auto grid max-w-[1440px] items-start gap-5 px-4 py-14 md:px-6 lg:grid-cols-[1fr_0.9fr]">
-          <div className="panel">
-            <Eyebrow>For users</Eyebrow>
-            <SectionHeading lead="A safer way to let agents spend." dim="Four steps to guardrailed USDC." size="md" />
-            <ol className="mt-8 grid gap-3">
-              {userSteps.map((step, index) => (
-                <li key={step} className="surface flex items-center gap-4 px-5 py-4">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-plasma/30 bg-plasma/10 font-mono text-sm font-semibold text-orchid">{index + 1}</span>
-                  <span className="font-medium text-white">{step}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
-          <div className="panel">
-            <Eyebrow>Public surfaces</Eyebrow>
-            <div className="mt-6 grid gap-3">
-              <SurfaceLink href="/builders" icon={<Bot size={18} />} title="Builder directory" copy="See who is building on Nexora." />
-              <SurfaceLink href="/revenue" icon={<Landmark size={18} />} title="Revenue proof" copy="Separate treasury fees from gross volume." />
-            </div>
-          </div>
-        </Reveal>
-
-        <Reveal id="stack" className="mx-auto max-w-[1440px] px-4 py-14 md:px-6">
-          <div className="mb-10 max-w-3xl">
-            <Eyebrow>Built on</Eyebrow>
-            <SectionHeading lead="Works with the stack you trust." dim="No rip-and-replace." />
-          </div>
-          <StackMarquee />
-        </Reveal>
-
-        <Reveal id="fees" className="mx-auto max-w-[1440px] px-4 py-14 md:px-6">
-          <div className="mb-10 max-w-3xl">
-            <Eyebrow>Pricing</Eyebrow>
-            <SectionHeading lead="Free to build." dim="Pay for usage, subscribe for scale." />
-            <p className="muted-copy mt-5">
-              The app is free on Arc Testnet. Agents pay per call to use paid APIs, API owners keep the revenue minus a 2% platform fee, and optional USDC plans unlock analytics and advanced automation. To list a service on Nexora,{" "}
-              <a href={listServiceContactHref} className="text-orchid transition hover:text-white">contact the team</a>.
-            </p>
-          </div>
-
-          {/* Usage — free core, the agent pay-per-call loop, and the publisher earn side. */}
-          <div className="grid gap-4 lg:grid-cols-3">
-            {usage.map((tier) => {
-              const Icon = tier.icon;
-              return (
-                <article key={tier.name} className="panel flex flex-col">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-orchid">
-                    <Icon size={20} />
-                  </div>
-                  <h3 className="mt-5 text-lg font-semibold text-white">{tier.name}</h3>
-                  <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                    <span className="text-3xl font-semibold tracking-tight text-white">{tier.price}</span>
-                    <span className="text-sm text-slate-500">{tier.note}</span>
-                  </div>
-                  <div className="mt-6 grid gap-3">
-                    {tier.points.map((point) => (
-                      <div key={point} className="flex items-start gap-3 text-sm leading-6 text-slate-300">
-                        <Check size={16} className="mt-0.5 shrink-0 text-mint" />
-                        <span>{point}</span>
-                      </div>
-                    ))}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-
-          {/* Optional subscriptions — real USDC plans, priced from the backend monetization config. */}
-          <div className="mt-12">
-            <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <Eyebrow>Optional subscriptions</Eyebrow>
-                <h3 className="mt-4 text-2xl font-semibold text-white md:text-3xl">Subscribe only when you need more.</h3>
-              </div>
-              <a href="/automation" onClick={(event) => navigate(event, "/automation")} className="secondary-button">
-                Manage plans
-                <ArrowRight size={15} />
-              </a>
-            </div>
-            <div className="grid gap-4 lg:grid-cols-3">
-              {plans.map((plan) => (
-                <article key={plan.name} className="surface flex flex-col p-6">
-                  <h4 className="text-base font-semibold text-white">{plan.name}</h4>
-                  <div className="mt-3 flex items-baseline gap-2">
-                    <span className="text-2xl font-semibold tracking-tight text-white">{plan.price}</span>
-                    <span className="text-sm text-slate-500">{plan.note}</span>
-                  </div>
-                  <div className="mt-5 grid gap-2.5">
-                    {plan.points.map((point) => (
-                      <div key={point} className="flex items-start gap-2.5 text-sm leading-6 text-slate-400">
-                        <Check size={15} className="mt-0.5 shrink-0 text-mint/80" />
-                        <span>{point}</span>
-                      </div>
-                    ))}
-                  </div>
-                </article>
-              ))}
-            </div>
-            <p className="mt-5 text-sm text-slate-500">
-              Plus a one-time <span className="text-slate-300">Verified builder badge</span> for 15 USDC. Plans are paid in USDC to the Nexora treasury per period — nothing auto-charges.{" "}
-              <a href="/revenue" onClick={(event) => navigate(event, "/revenue")} className="text-orchid transition hover:text-white">
-                See revenue proof
-              </a>
-              .
-            </p>
-          </div>
-        </Reveal>
-
-        <Reveal id="security" className="mx-auto max-w-[1440px] px-4 py-14 md:px-6">
-          <div className="panel grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
-            <div>
-              <Eyebrow>Security and limits</Eyebrow>
-              <SectionHeading lead="Explicit controls before mainnet." dim="You can see what's live." size="sm" />
-              <p className="muted-copy mt-5">
-                Nexora keeps policy limits, fee routing, and network support visible so users can understand what is live and what is still testnet-only.
-              </p>
-            </div>
-            <div className="grid gap-3 md:grid-cols-2">
-              {[
-                "Arc Testnet is the primary deployment.",
-                "Swap and Save/Earn run only on Arc; Base Sepolia and Arbitrum Sepolia cover core contract flows.",
-                "Treasury wallet balance is the source of truth for collected USDC.",
-                "Contracts are upgradeable; app env should use proxy addresses.",
-                "Agent policies use caps and allowlists before autonomous spending.",
-                "x402 SDK payments include signature and replay checks."
-              ].map((item) => (
-                <div key={item} className="surface flex items-start gap-3 px-4 py-3 text-sm leading-6 text-slate-300">
-                  <Check size={16} className="mt-0.5 shrink-0 text-mint" />
-                  <span>{item}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </Reveal>
-
-        <Reveal className="mx-auto max-w-[1440px] px-4 py-16 md:px-6">
-          <div className="panel flex flex-col items-start justify-between gap-5 md:flex-row md:items-center">
-            <div>
-              <Eyebrow>Build with Nexora</Eyebrow>
-              <SectionHeading lead="Start with an agent wallet." dim="Or integrate the x402 SDK." size="sm" />
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <a href="/home" onClick={(event) => navigate(event, "/home")} className="action-button">Open Console</a>
-              <a href="/docs/api" onClick={(event) => navigate(event, "/docs/api")} className="secondary-button">Read Docs</a>
-            </div>
-          </div>
-        </Reveal>
-      </main>
-    </div>
-    </MotionConfig>
-  );
-}
-
-/** Full-bleed marquee of the real Nexora stack, two rows drifting in opposite directions. */
-function StackMarquee() {
-  return (
-    <div className="relative overflow-hidden py-2">
-      <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-[#06070b] to-transparent md:w-28" />
-      <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-[#06070b] to-transparent md:w-28" />
-      <div className="flex flex-col gap-4">
-        <MarqueeRow duration={34} />
-        <MarqueeRow duration={40} reverse />
-      </div>
-    </div>
-  );
-}
-
-function MarqueeRow({reverse = false, duration = 34}: {reverse?: boolean; duration?: number}) {
-  const reduceMotion = useReducedMotion();
-  const items = reverse ? [...stack].reverse() : stack;
-  const row = [...items, ...items];
-  return (
-    <motion.div
-      className="flex w-max gap-4"
-      animate={reduceMotion ? undefined : {x: reverse ? ["-50%", "0%"] : ["0%", "-50%"]}}
-      transition={{duration, ease: "linear", repeat: Infinity}}
-    >
-      {row.map(([name, category], index) => (
-        <div key={`${name}-${index}`} className="surface flex shrink-0 items-center gap-3 px-6 py-4">
-          <span className="text-base font-semibold text-white">{name}</span>
-      <span className="whitespace-nowrap text-[15px] text-slate-500">{category}</span>
-        </div>
-      ))}
-    </motion.div>
-  );
-}
-
-/** Code block with macOS-style window chrome, package-manager tabs, light syntax tokens, and a copy button. */
-function CodeWindow() {
-  const [copied, setCopied] = useState(false);
-  const [pkg, setPkg] = useState<Pkg>("npm");
-
-  const fullSample = `${PKGS[pkg]} @nexorafi/x402\n\n${CODE_BODY}`;
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(fullSample);
-      setCopied(true);
-      toast.success("Copied to clipboard");
-      window.setTimeout(() => setCopied(false), 1600);
-    } catch {
-      toast.error("Copy failed");
-    }
-  }
-
-  return (
-    <div className="overflow-hidden rounded-lg border border-white/[0.1] bg-[#050813] shadow-neon">
-      <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-full bg-[#ff5f57]" />
-            <span className="h-3 w-3 rounded-full bg-[#febc2e]" />
-            <span className="h-3 w-3 rounded-full bg-[#28c840]" />
-          </div>
-          <span className="flex items-center gap-2 text-xs font-medium text-slate-500">
-            <Code2 size={14} />
-            protect-route.ts
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={copy}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-plasma/40 hover:text-white"
-        >
-          {copied ? <Check size={13} className="text-mint" /> : <Copy size={13} />}
-          {copied ? "Copied" : "Copy"}
-        </button>
-      </div>
-      <div className="flex items-center gap-1 border-b border-white/[0.08] px-4 py-2">
-        {(Object.keys(PKGS) as Pkg[]).map((key) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setPkg(key)}
-            className={`rounded-md px-2.5 py-1 font-mono text-xs transition ${
-              pkg === key ? "bg-white/[0.08] text-white" : "text-slate-500 hover:text-slate-300"
-            }`}
-          >
-            {key}
-          </button>
-        ))}
-      </div>
-      <pre className="overflow-x-auto p-5 text-[13px] leading-6">
-        <code>
-          <span className="text-slate-500">{PKGS[pkg]} </span>
-          <span className="text-mint">@nexorafi/x402</span>
-          {"\n\n"}
-          <span className="text-orchid">import</span>
-          <span className="text-slate-200"> {"{ nexoraX402 }"} </span>
-          <span className="text-orchid">from</span>
-          <span className="text-mint"> "@nexorafi/x402"</span>
-          <span className="text-slate-200">;</span>
-          {"\n\n"}
-          <span className="text-slate-200">app.</span>
-          <span className="text-cyan">get</span>
-          <span className="text-slate-200">(</span>
-          <span className="text-mint">"/paid-report"</span>
-          <span className="text-slate-200">,</span>
-          {"\n  "}
-          <span className="text-cyan">nexoraX402</span>
-          <span className="text-slate-200">({"{"}</span>
-          {"\n    "}
-          <span className="text-slate-400">facilitatorUrl</span>
-          <span className="text-slate-200">: </span>
-          <span className="text-mint">"https://nexorafibackend.vercel.app"</span>
-          <span className="text-slate-200">,</span>
-          {"\n    "}
-          <span className="text-slate-400">payTo</span>
-          <span className="text-slate-200">: </span>
-          <span className="text-mint">"0xYourPublisherWallet"</span>
-          <span className="text-slate-200">,</span>
-          {"\n    "}
-          <span className="text-slate-400">asset</span>
-          <span className="text-slate-200">: </span>
-          <span className="text-mint">"0x3600000000000000000000000000000000000000"</span>
-          <span className="text-slate-200">,</span>
-          {"\n    "}
-          <span className="text-slate-400">price</span>
-          <span className="text-slate-200">: </span>
-          <span className="text-mint">"0.05"</span>
-          <span className="text-slate-200">,</span>
-          {"\n    "}
-          <span className="text-slate-400">network</span>
-          <span className="text-slate-200">: </span>
-          <span className="text-mint">"arc-testnet"</span>
-          {"\n  "}
-          <span className="text-slate-200">{"}"}),</span>
-          {"\n  "}
-          <span className="text-slate-200">(_req, res) </span>
-          <span className="text-orchid">{"=>"}</span>
-          <span className="text-slate-200"> res.</span>
-          <span className="text-cyan">json</span>
-          <span className="text-slate-200">({"{ ok: "}</span>
-          <span className="text-amber">true</span>
-          <span className="text-slate-200">{" })"}</span>
-          {"\n"}
-          <span className="text-slate-200">);</span>
-        </code>
-      </pre>
-    </div>
-  );
-}
-
-function SurfaceLink({href, icon, title, copy}: {href: string; icon: React.ReactNode; title: string; copy: string}) {
-  return (
-    <a href={href} onClick={(event) => navigate(event, href)} className="surface group flex items-center gap-4 px-4 py-3 transition hover:border-plasma/30">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-orchid">
-        {icon}
-      </div>
-      <div>
-        <p className="font-semibold text-white">{title}</p>
-        <p className="mt-1 text-sm text-slate-400">{copy}</p>
-      </div>
-      <ArrowRight size={16} aria-hidden="true" className="ml-auto shrink-0 text-slate-600 transition group-hover:translate-x-0.5 group-hover:text-orchid" />
     </a>
   );
 }
 
-/** Tracks which section is in view so the header nav can highlight it. */
-function useActiveSection(ids: string[]) {
-  const [active, setActive] = useState<string>(ids[0] ?? "");
-  const idsRef = useRef(ids);
-  idsRef.current = ids;
+const how = [
+  ["Create an agent wallet", "A Circle wallet on Arc, one per agent, funded with USDC."],
+  ["Set its policy", "Daily and per-payment limits, an approval line, and the services it may pay."],
+  ["Let it work", "It pays per request over x402. Every payment is checked first."],
+  ["Review the receipts", "Each payment has a receipt, a transaction and the check it passed."]
+];
 
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-        if (visible[0]) setActive(visible[0].target.id);
-      },
-      {rootMargin: "-45% 0px -45% 0px", threshold: [0, 0.25, 0.5, 1]}
-    );
+const devFacts = [
+  ["You set", "a USDC price per route"],
+  ["Nexora fee", "2% of settled volume"],
+  ["You keep", "the rest, paid to your address"],
+  ["Listed in Builders", "contact the Nexora team"]
+];
 
-    const elements = idsRef.current
-      .map((id) => document.getElementById(id))
-      .filter((el): el is HTMLElement => Boolean(el));
-    elements.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
-  }, []);
+const code = `import express from "express";
+import {nexoraX402} from "@nexorafi/x402";
 
-  return active;
+const app = express();
+
+app.get(
+  "/paid-report",
+  nexoraX402({
+    facilitatorUrl: process.env.NEXORA_FACILITATOR_URL!,
+    payTo: process.env.PUBLISHER_ADDRESS!,
+    asset: "0x3600000000000000000000000000000000000000",
+    price: "0.05",
+    network: "arc-testnet",
+    x402Version: 2
+  }),
+  (req, res) => res.json({report: "paid result"})
+);`;
+
+const plans = [
+  {name: "Pay as you go", price: "Free", unit: "to start", features: ["Agent wallets and spending policies", "Escrow, Swap and Save / Earn", "2% fee on settled x402 volume"], cta: "Create an agent wallet", href: "/home", first: true},
+  {name: "Developer analytics", price: "29", unit: "USDC a month", features: ["Gross, fee and net revenue per endpoint", "Paid-call receipts with x402 links", "Builder revenue dashboard"], cta: "Choose Developer analytics", href: "/developer"},
+  {name: "Premium agent automation", price: "49", unit: "USDC a month", features: ["Weekly and monthly budgets", "Cooldowns, expiry and unit limits", "Onchain policy enforcement"], cta: "Choose Premium automation", href: "/agents"},
+  {name: "Enterprise wallet policy", price: "299", unit: "USDC a month", features: ["Policies across many agents", "Compliance export", "Team review workflow"], cta: "Contact the team", href: CONTACT}
+];
+
+const H2 = "text-[28px] font-semibold leading-[1.1] tracking-[-0.03em] text-fg md:text-[36px]";
+const BTN1 = "inline-flex items-center justify-center rounded-[11px] bg-primary px-5 font-semibold text-on-primary transition-colors hover:bg-[rgb(var(--c-primary-hover))]";
+const BTN2 = "inline-flex items-center justify-center rounded-[11px] px-[18px] font-medium text-fg shadow-[inset_0_0_0_1px_rgb(var(--c-line)/0.14)] transition-colors hover:bg-[rgb(var(--c-line)/0.05)]";
+
+/** Colours strings and keywords in the code sample; everything else stays plain text. */
+function Highlighted({source}: {source: string}) {
+  const parts = source.split(/("[^"\n]*"|\b(?:import|from|const)\b)/g);
+  return (
+    <code>
+      {parts.map((part, index) =>
+        part.startsWith('"') ? <span key={index} className="text-orchid">{part}</span>
+          : /^(import|from|const)$/.test(part) ? <span key={index} className="text-sky">{part}</span>
+            : part
+      )}
+    </code>
+  );
+}
+
+export default function LandingPage() {
+  const platform = usePlatformSnapshot();
+  const readiness = platform.data?.readiness;
+  const down = platform.isError;
+
+  const status: Array<{name: string; detail: string; kind: ResultKind; word: string}> = [
+    {name: "Nexora API", detail: "Agent wallets, policies and receipts", ...(down ? {kind: "no" as const, word: "Unavailable"} : platform.isLoading ? {kind: "off" as const, word: "Checking"} : {kind: "ok" as const, word: "Connected"})},
+    {name: "Policy contracts", detail: "Arc Testnet, Base Sepolia, Arbitrum Sepolia", ...(readiness?.onchainConfigured ? {kind: "ok" as const, word: "Ready"} : {kind: "off" as const, word: down || platform.isLoading ? "Unknown" : "Not set up"})},
+    {name: "Circle wallets", detail: "One wallet per agent", ...(readiness?.circleConfigured ? {kind: "ok" as const, word: "Ready"} : {kind: "off" as const, word: down || platform.isLoading ? "Unknown" : "Not set up"})}
+  ];
+
+  return (
+    <div className="min-h-screen text-fg">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-panel focus:px-4 focus:py-2">Skip to content</a>
+      <header className="sticky top-0 z-20 border-b border-[rgb(var(--c-line)/0.07)] bg-ground/55 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-[1280px] items-center gap-7 px-4 md:px-8">
+          <Link href="/" className="flex items-center gap-2.5 text-fg">
+            <Logo size={30} />
+          </Link>
+          <nav aria-label="Main" className="hidden gap-6 text-[14px] text-muted md:flex">
+            <a href="#how" className="hover:text-fg">How it works</a>
+            <a href="#developers" className="hover:text-fg">Developers</a>
+            <a href="#pricing" className="hover:text-fg">Pricing</a>
+            <Link href="/docs/api" className="hover:text-fg">Docs</Link>
+            <Link href="/builders" className="hover:text-fg">Builders</Link>
+          </nav>
+          <div className="ml-auto">
+            <Link href="/home" className={`${BTN1} h-[38px] text-[14px]`}>Open the app</Link>
+          </div>
+        </div>
+      </header>
+
+      <main id="main" className="mx-auto max-w-[1280px] px-4 pb-16 md:px-8">
+        <section aria-labelledby="hero-title" className="flex flex-wrap items-center gap-x-14 gap-y-10 pt-10 md:pt-20">
+          <div className="min-w-0 flex-[1_1_400px]">
+            <h1 id="hero-title" className="hero-title max-w-[600px] text-[46px] font-semibold leading-[0.98] tracking-[-0.05em] md:text-[70px]">
+              <span className="hero-line">Let your agents</span>
+              <span className="hero-line" style={{animationDelay: "80ms"}}>pay for APIs,</span>
+              <span className="hero-line" style={{animationDelay: "160ms"}}>inside limits</span>
+              <span className="hero-line" style={{animationDelay: "240ms"}}>you set.</span>
+            </h1>
+            <p className="mt-6 max-w-[500px] text-[18px] leading-[1.55] text-soft">
+              Nexora gives each AI agent a USDC wallet on Arc and checks every payment against its policy before it signs. Anything over your limit waits for you.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-2.5">
+              <Link href="/home" className={`${BTN1} h-[50px] px-6 text-[16px] shadow-[0_14px_40px_-12px_rgb(var(--c-violet)/0.8)]`}>Create an agent wallet</Link>
+              <Link href="/docs/api" className={`${BTN2} h-[50px] text-[16px]`}>Read the docs</Link>
+            </div>
+            <p className="mt-4 text-[14px] text-faint">Free to start. Runs on Arc Testnet with testnet USDC.</p>
+          </div>
+
+          <div className="min-w-0 max-w-[640px] flex-[1.25_1_480px]">
+            <PolicyGate />
+          </div>
+        </section>
+
+        <section id="how" aria-labelledby="how-title" className="mt-20 scroll-mt-20 md:mt-32">
+          <h2 id="how-title" className={H2}>How it works</h2>
+          <ol className="mt-7 grid gap-8 [grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))]">
+            {how.map(([title, text], index) => (
+              <li key={title} className={`border-t-2 pt-4 ${index === 0 ? "border-violet" : "border-[rgb(var(--c-line)/0.14)]"}`}>
+                <span className="text-[13px] text-faint">Step {index + 1}</span>
+                <h3 className="mt-1.5 text-[18px] font-semibold tracking-[-0.02em]">{title}</h3>
+                <p className="mt-1.5 text-[15px] text-muted [text-wrap:pretty]">{text}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section id="developers" aria-labelledby="dev-title" className="mt-20 flex scroll-mt-20 flex-wrap items-start gap-x-14 gap-y-7 md:mt-32">
+          <div className="min-w-0 max-w-[460px] flex-[1_1_340px]">
+            <h2 id="dev-title" className={H2}>Charge per request for your API</h2>
+            <p className="mt-3 text-[16px] text-soft">
+              Put the <span className="font-mono text-[14px]">@nexorafi/x402</span> middleware in front of a route. It answers 402 until a valid USDC payment settles, then serves the result.
+            </p>
+            <dl className="mt-5 text-[15px]">
+              {devFacts.map(([k, v]) => (
+                <div key={k} className="flex gap-4 border-b border-[rgb(var(--c-line)/0.07)] py-3">
+                  <dt className="text-muted">{k}</dt>
+                  <dd className="ml-auto text-right">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="mt-6 flex flex-wrap gap-2.5">
+              <Link href="/docs/api" className={`${BTN2} h-11`}>Quickstart</Link>
+              <Link href="/x402/playground" className={`${BTN2} h-11`}>Open the playground</Link>
+            </div>
+          </div>
+          <pre aria-label="Express example" className="min-w-0 flex-[999_1_520px] overflow-x-auto rounded-[14px] bg-panel px-5 py-[18px] font-mono text-[13px] leading-[1.65] text-soft shadow-[inset_0_0_0_1px_rgb(var(--c-line)/0.08)]">
+            <Highlighted source={code} />
+          </pre>
+        </section>
+
+        <section id="pricing" aria-labelledby="pr-title" className="mt-20 scroll-mt-20 md:mt-32">
+          <h2 id="pr-title" className={H2}>Pricing</h2>
+          <p className="mt-2 max-w-[620px] text-[16px] text-soft">Agents pay per call and you start free. Nexora takes 2% of settled x402 volume. Subscribe only when you need more.</p>
+          <ul className="mt-7 grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr))]">
+            {plans.map((plan) => (
+              <li key={plan.name} className={`panel flex flex-col px-[26px] py-6 ${plan.first ? "!shadow-[inset_0_0_0_1px_rgb(var(--c-violet)/0.55)]" : ""}`}>
+                <h3 className="text-[17px] font-semibold tracking-[-0.02em]">{plan.name}</h3>
+                <p className="mt-2.5 flex items-baseline gap-1.5">
+                  <span className="text-[34px] font-semibold tracking-[-0.04em]">{plan.price}</span>
+                  <span className="text-[14px] text-muted">{plan.unit}</span>
+                </p>
+                <ul className="mt-4 flex flex-col gap-2 text-[14px] text-soft">
+                  {plan.features.map((feature) => (
+                    <li key={feature} className="flex gap-2.5"><span aria-hidden="true" className="text-mint">✓</span><span>{feature}</span></li>
+                  ))}
+                </ul>
+                <div className="mt-auto pt-6">
+                  <Link href={plan.href} className={`${plan.first ? BTN1 : BTN2} h-11 w-full`}>{plan.cta}</Link>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section id="status" aria-labelledby="st-title" className="mt-20 flex flex-wrap gap-x-14 gap-y-5 md:mt-32">
+          <div className="min-w-0 max-w-[420px] flex-[1_1_320px]">
+            <h2 id="st-title" className={H2}>What's live</h2>
+            <p className="mt-2.5 text-[15px] text-soft">Nexora runs on testnets only. Swap and Save / Earn run on Arc; Base Sepolia and Arbitrum Sepolia cover agent payments and escrow.</p>
+          </div>
+          <div className="min-w-0 flex-[999_1_480px]">
+            {down ? <p role="status" className="mb-2 text-[14px] text-amber">Status is unavailable right now. Payments may still be working.</p> : null}
+            <ul className="text-[15px]">
+              {status.map((row) => (
+                <li key={row.name} className="flex items-center gap-4 border-b border-[rgb(var(--c-line)/0.07)] py-3.5">
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">{row.name}</span>
+                    <span className="block text-[13px] text-muted">{row.detail}</span>
+                  </span>
+                  <Result kind={row.kind}>{row.word}</Result>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section aria-labelledby="cta-title" className="brand-panel mt-20 flex flex-wrap items-center gap-x-10 gap-y-6 md:mt-32 md:!p-12">
+          <div className="min-w-0 flex-[1_1_420px]">
+            <h2 id="cta-title" className={H2}>Give your first agent a wallet</h2>
+            <p className="mt-3 max-w-[520px] text-[16px] text-soft">Connect a wallet, set a daily limit and an approval line, and your agent can start paying for APIs on Arc Testnet.</p>
+          </div>
+          <div className="flex flex-wrap gap-2.5">
+            <Link href="/home" className={`${BTN1} h-[50px] px-6 text-[16px]`}>Create an agent wallet</Link>
+            <Link href="/docs/api" className={`${BTN2} h-[50px] text-[16px]`}>Read the docs</Link>
+          </div>
+        </section>
+
+        <footer className="mt-20 flex flex-wrap items-center gap-5 border-t border-[rgb(var(--c-line)/0.08)] pt-6 text-[14px] text-muted md:mt-32">
+          <Logo size={22} />
+          <span>Testnet only. Not for real funds.</span>
+          <nav aria-label="Footer" className="ml-auto flex flex-wrap gap-5">
+            <Link href="/docs/api" className="hover:text-fg">Docs</Link>
+            <Link href="/builders" className="hover:text-fg">Builders</Link>
+            <Link href={CONTACT} className="hover:text-fg">Contact</Link>
+          </nav>
+        </footer>
+      </main>
+    </div>
+  );
 }
