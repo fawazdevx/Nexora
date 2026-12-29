@@ -5,6 +5,7 @@ import MaintenancePage from "@/app/maintenance/page";
 
 const HomePage = lazy(() => import("@/app/page"));
 const AgentsPage = lazy(() => import("@/app/agents/page"));
+const AgentPage = lazy(() => import("@/app/agents/agent/page"));
 const AutomationPage = lazy(() => import("@/app/automation/page"));
 const AgentMemoryPage = lazy(() => import("@/app/memory/page"));
 const EarnPage = lazy(() => import("@/app/earn/page"));
@@ -80,7 +81,14 @@ export default function App() {
   const Page = useMemo(() => routes[pathname] ?? null, [pathname]);
 
   const receiptMatch = pathname.match(/^\/receipts\/([^/]+)$/);
-  const content = Page ? <Page /> : receiptMatch ? <ReceiptPage receiptId={decodeURIComponent(receiptMatch[1])} /> : <NotFoundPage pathname={pathname} />;
+  const agentMatch = pathname.match(/^\/agents\/([^/]+)$/);
+  const content = Page
+    ? <Page />
+    : receiptMatch
+      ? <ReceiptPage receiptId={decodeURIComponent(receiptMatch[1])} />
+      : agentMatch
+        ? <AgentPage key={agentMatch[1]} agentId={decodeURIComponent(agentMatch[1])} />
+        : <NotFoundPage pathname={pathname} />;
 
   return <Suspense fallback={<RouteFallback />}>{content}</Suspense>;
 }

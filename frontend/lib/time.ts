@@ -20,3 +20,14 @@ export function formatTimestamp(value: string) {
   if (Number.isNaN(date.getTime())) return "";
   return date.toLocaleString(undefined, {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"});
 }
+
+/** Time until a future moment, e.g. "12 min" / "3 h"; "now" once it has passed. */
+export function timeUntil(value: string) {
+  const ms = new Date(value).getTime() - Date.now();
+  if (Number.isNaN(ms)) return "";
+  if (ms <= 0) return "now";
+  const minutes = Math.round(ms / 60000);
+  if (minutes < 60) return `${Math.max(1, minutes)} min`;
+  const hours = Math.round(minutes / 60);
+  return hours < 48 ? `${hours} h` : `${Math.round(hours / 24)} days`;
+}

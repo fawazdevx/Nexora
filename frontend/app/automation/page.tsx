@@ -85,16 +85,18 @@ const TEMPLATES: Template[] = [
   }
 ];
 
-export default function AutomationPage() {
+/** Standalone at /automation, or the Automation tab of one agent when `scopeAgentId` is given. */
+export default function AutomationPage({scopeAgentId}: {scopeAgentId?: string} = {}) {
   const {address, isConnected} = useAccount();
   const snapshot = useAppSnapshot();
   const agents = snapshot.data?.agents ?? [];
-  const recipes = snapshot.data?.automationRecipes ?? [];
-  const runs = snapshot.data?.automationRuns ?? [];
+  // On an agent's tab, show rules for that agent plus rules that cover every agent.
+  const recipes = (snapshot.data?.automationRecipes ?? []).filter((recipe) => !scopeAgentId || !recipe.agentId || recipe.agentId === scopeAgentId);
+  const runs = (snapshot.data?.automationRuns ?? []).filter((run) => !scopeAgentId || recipes.some((recipe) => recipe.id === run.recipeId));
   const activeRecipes = recipes.filter((recipe) => recipe.active);
   const matchedRuns = runs.filter((run) => run.status === "matched");
   const [templateId, setTemplateId] = useState(TEMPLATES[0].id);
-  const [agentId, setAgentId] = useState("all");
+  const [agentId, setAgentId] = useState(scopeAgentId ?? "all");
   const [params, setParams] = useState<Recipe["params"]>(TEMPLATES[0].params);
   const [creating, setCreating] = useState(false);
   const [evaluating, setEvaluating] = useState(false);
@@ -172,8 +174,18 @@ export default function AutomationPage() {
   }
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      <PageHeader
+    <div className="space-y-6">
+      {scopeAgentId ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="max-w-[640px] text-[14px] text-muted">Rules watch this agent's spend, failures, approvals and policy expiry, then notify you or pause it.</p>
+          <ConnectWalletGate className="secondary-button">
+            <button type="button" onClick={runEvaluation} className="secondary-button" disabled={!isConnected || evaluating || recipes.length === 0}>
+              {evaluating ? "Running checks…" : "Run checks now"}
+            </button>
+          </ConnectWalletGate>
+        </div>
+      ) : null}
+      {scopeAgentId ? null : <PageHeader
         kicker="Agent automation"
         title="Automation recipes"
         description="Create agent-side rules that watch spend, failures, approvals, policy expiry, and receipts, then notify you or pause risky agents."
@@ -185,8 +197,9 @@ export default function AutomationPage() {
             </button>
           </ConnectWalletGate>
         }
-      />
+      />}
 
+      {scopeAgentId ? null : <>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatMetric variant="panel" icon={Workflow} label="Recipes" value={recipes.length} loading={snapshot.isLoading} />
         <StatMetric variant="panel" icon={CheckCircle2} label="Active" value={activeRecipes.length} loading={snapshot.isLoading} accent />
@@ -201,6 +214,7 @@ export default function AutomationPage() {
           await snapshot.refetch();
         }}
       />
+      </>}
 
       <section className="grid gap-5 xl:grid-cols-[1fr_360px]">
         <div className="panel">
@@ -238,14 +252,14 @@ export default function AutomationPage() {
           </div>
 
           <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_1.2fr]">
-            <label className="grid gap-2 text-sm font-semibold text-slate-300">
+            {scopeAgentId ? null : <label className="grid gap-2 text-sm font-semibold text-slate-300">
               Agent scope
               <select className="field bg-slate-950 text-white" value={agentId} onChange={(event) => setAgentId(event.target.value)}>
                 <option value="all" disabled={pauseRequiresAgent}>All agents</option>
                 {agents.map((agent) => <option key={agent.id} value={agent.id}>{agentLabel(agent)}</option>)}
               </select>
               {pauseRequiresAgent ? <span className="text-xs leading-5 text-amber">Pause recipes must be scoped to one agent.</span> : null}
-            </label>
+            </label>}
 
             <div className="surface p-4">
               <div className="flex items-center gap-3">

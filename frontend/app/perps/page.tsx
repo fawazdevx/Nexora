@@ -18,14 +18,16 @@ import {userFacingPaymentError} from "@/lib/user-errors";
 // operator's signer. No chart: the agent trades; the operator sets the rules.
 // Design: docs/perps-agent-trading.md.
 
-export default function PerpsPage() {
+/** Standalone at /perps, or embedded as the Perps tab of one agent when `agentId` is given. */
+export default function PerpsPage({agentId}: {agentId?: string} = {}) {
   const {address, isConnected} = useAccount();
   const snapshot = useAppSnapshot();
   const agents = useMemo(
     () => (snapshot.data?.agents ?? []).filter((agent) => agent.walletKind !== "external_eoa" && (!address || agent.operatorAddress.toLowerCase() === address.toLowerCase())),
     [snapshot.data?.agents, address]
   );
-  const [selectedId, setSelectedId] = useState(() => new URLSearchParams(window.location.search).get("agent") ?? "");
+  const [pickedId, setSelectedId] = useState(() => new URLSearchParams(window.location.search).get("agent") ?? "");
+  const selectedId = agentId ?? pickedId;
   const selected = agents.find((agent) => agent.id === selectedId) ?? agents[0];
   const [status, setStatus] = useState<AgentPerpsStatus | null>(null);
   const [loading, setLoading] = useState(false);
@@ -49,8 +51,8 @@ export default function PerpsPage() {
   }, [selected?.id, load]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="space-y-5 animate-fade-in pb-28">
-      <PageHeader
+    <div className={agentId ? "space-y-5" : "space-y-5 pb-28"}>
+      {agentId ? null : <PageHeader
         kicker="Agent perps"
         title="Policy-controlled trading on Extended"
         description="Your Nexora agents trade perpetuals on Extended within the limits you set. You approve what needs approving; your own signer holds the trading keys and places the orders."
@@ -59,7 +61,7 @@ export default function PerpsPage() {
             <ExternalLink size={16} /> Extended docs
           </a>
         }
-      />
+      />}
 
       {!isConnected ? (
         <EmptyState icon={<Wallet size={26} />} title="Connect your wallet" copy="Connect the operator wallet of your agents to manage their trading on Extended." />
@@ -75,11 +77,15 @@ export default function PerpsPage() {
       ) : (
         <>
           <section className="panel">
-            <p className="section-kicker">Agent</p>
+            <p className="section-kicker">{agentId ? "Trading on Extended" : "Agent"}</p>
             <div className="mt-3 flex flex-wrap items-center gap-3">
-              <div className="min-w-[260px] flex-1">
-                <AgentPicker agents={agents} value={selected} onChange={setSelectedId} />
-              </div>
+              {agentId ? (
+                <p className="min-w-[260px] flex-1 text-[14px] text-muted">This agent trades perpetuals on Extended within the limits below. Your own signer holds the trading keys.</p>
+              ) : (
+                <div className="min-w-[260px] flex-1">
+                  <AgentPicker agents={agents} value={selected} onChange={setSelectedId} />
+                </div>
+              )}
               {!status ? (
                 <button type="button" className="secondary-button" disabled={loading} onClick={() => void load()}>
                   {loading ? <Loader2 size={16} className="animate-spin" /> : <LineChart size={16} />}
@@ -87,7 +93,7 @@ export default function PerpsPage() {
                 </button>
               ) : null}
             </div>
-            <p className="mt-3 text-xs leading-5 text-slate-500">
+            <p className="mt-3 text-[13px] leading-5 text-faint">
               Testnet first: Extended's testnet runs on Starknet Sepolia and is funded from its faucet. Funding from an agent's Circle wallet is not implemented yet (docs/perps-agent-funding.md).
             </p>
           </section>
