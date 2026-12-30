@@ -1,6 +1,7 @@
 import "@rainbow-me/rainbowkit/styles.css";
 
-import {darkTheme, getDefaultConfig, RainbowKitProvider} from "@rainbow-me/rainbowkit";
+import {darkTheme, getDefaultConfig, lightTheme, RainbowKitProvider} from "@rainbow-me/rainbowkit";
+import {useTheme} from "@/lib/theme";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {useMemo, useState} from "react";
 import {Toaster} from "react-hot-toast";
@@ -12,6 +13,7 @@ import {WalletSessionBridge} from "@/components/WalletSessionBridge";
 
 export function Providers({children}: {children: React.ReactNode}) {
   const [queryClient] = useState(() => new QueryClient());
+  const theme = useTheme();
   const config = useMemo(
     () =>
       getDefaultConfig({
@@ -27,8 +29,8 @@ export function Providers({children}: {children: React.ReactNode}) {
     <WagmiProvider config={config}>
       <QueryClientProvider client={queryClient}>
         <RainbowKitProvider
-          theme={darkTheme({
-            accentColor: "#7c4dff",
+          theme={(theme === "light" ? lightTheme : darkTheme)({
+            accentColor: theme === "light" ? "#6d42f0" : "#7c4dff",
             accentColorForeground: "#ffffff",
             borderRadius: "small",
             fontStack: "system"
@@ -43,9 +45,9 @@ export function Providers({children}: {children: React.ReactNode}) {
                 duration: 4500,
                 style: {
                   maxWidth: "380px",
-                  border: "1px solid rgba(255, 255, 255, 0.1)",
-                  background: "rgb(29 23 48 / 0.96)",
-                  color: "rgba(255, 255, 255, 0.94)",
+                  border: "1px solid rgb(var(--c-line) / 0.14)",
+                  background: "rgb(var(--c-menu) / 0.97)",
+                  color: "rgb(var(--c-text))",
                   boxShadow: "0 18px 50px rgba(0, 0, 0, 0.38)",
                   backdropFilter: "blur(14px)"
                 },

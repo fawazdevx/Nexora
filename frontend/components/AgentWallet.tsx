@@ -44,7 +44,7 @@ export function CopyButton({value, label}: {value: string; label: string}) {
 }
 
 /** The agent's wallet on each chain, with a way to add the chains it is missing. */
-export function AgentWalletList({agent, onChanged}: {agent: SnapshotAgent; onChanged?: () => void}) {
+export function AgentWalletList({agent, onChanged, canAddChains = true}: {agent: SnapshotAgent; onChanged?: () => void; canAddChains?: boolean}) {
   const wallets = agentChainWallets(agent);
   const [adding, setAdding] = useState(false);
   const missing = supportedChains.filter((chain) => (
@@ -92,7 +92,7 @@ export function AgentWalletList({agent, onChanged}: {agent: SnapshotAgent; onCha
           );
         })}
       </ul>
-      {missing.length > 0 ? (
+      {canAddChains && missing.length > 0 ? (
         <button type="button" onClick={() => void addMissing()} className="secondary-button mt-3 min-h-10" disabled={adding} aria-busy={adding || undefined}>
           {adding ? "Adding wallets…" : `Add ${missing.map((chain) => chain.name).join(" and ")} wallets`}
         </button>

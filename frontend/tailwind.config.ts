@@ -40,11 +40,10 @@ const config: Config = {
         magenta: v("red"),
         cyan: v("cyan"),
         sky: v("cyan"),
-        // Violet-tinted greys in place of Tailwind's blue-tinted slate
-        slate: {
-          50: "#faf9fd", 100: "#f4f2fb", 200: "#e4e0f2", 300: "#d6d0ea", 400: "#aea6c8",
-          500: "#958db0", 600: "#6e6788", 700: "#413a5a", 800: "#2a2340", 900: "#1a1530", 950: "#100c1e"
-        }
+        // Violet-tinted greys in place of Tailwind's blue-tinted slate; they flip in light mode
+        slate: Object.fromEntries([50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].map((step) => [step, v(`slate-${step}`)])),
+        // Older pages use white for text, hairlines and washes; it follows the theme.
+        white: v("white")
       },
       boxShadow: {
         neon: "0 18px 50px rgba(0, 0, 0, 0.28)",

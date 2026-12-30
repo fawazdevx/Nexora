@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   ArrowRightLeft,
   Bell,
   BookOpen,
@@ -6,7 +7,6 @@ import {
   Brain,
   BriefcaseBusiness,
   Coins,
-  Gauge,
   Home,
   KeyRound,
   Landmark,
@@ -54,7 +54,8 @@ export const navGroups: NavGroup[] = [
       {href: "/docs/api", label: "API docs", icon: BookOpen, description: "SDK and x402 reference"},
       {href: "/x402/playground", label: "x402 playground", icon: RadioTower, description: "Sign and settle a test payment"},
       {href: "/developer", label: "Developer console", icon: UserCog, description: "Your paid endpoints and revenue"},
-      {href: "/builders", label: "Builders", icon: UsersRound, description: "Who is building on Nexora"}
+      {href: "/builders", label: "Builders", icon: UsersRound, description: "Who is building on Nexora"},
+      {href: "/stats", label: "Nexora in numbers", icon: BarChart3, description: "Agents, volume and builders across Nexora"}
     ]
   },
   {
@@ -69,11 +70,16 @@ export const navGroups: NavGroup[] = [
     ]
   },
   {
+    // Not a menu: lets search find the Payments view.
+    label: "Payment views",
+    items: [
+      {href: "/payments?view=memory", label: "Spend by service", icon: Brain, description: "What your agents bought, and why"},
+    ]
+  },
+  {
     label: "Agent tools",
     items: [
-      {href: "/settings/policies", label: "Policies", icon: Gauge, description: "Spending limits and allowlists"},
       {href: "/automation", label: "Automation", icon: PlayCircle, description: "Rules that notify you or pause an agent"},
-      {href: "/memory", label: "Memory", icon: Brain, description: "Memo-backed agent spend context"},
       {href: "/perps", label: "Agent perps", icon: LineChart, description: "Policy-controlled trading on Extended"}
     ]
   }
@@ -84,6 +90,9 @@ export const allNavItems: NavLeaf[] = [homeItem, ...primaryNav, ...navGroups.fla
 
 export function isNavActive(pathname: string, rawHref: string) {
   const href = rawHref.split(/[?#]/)[0];
+  // A link to one view of a page (like /payments?view=memory) is only current on that view.
+  const view = rawHref.match(/[?&]view=([^&#]+)/)?.[1];
+  if (view && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("view") !== view) return false;
   if (href === "/home") return pathname === "/home" || pathname === "/app" || pathname === "/";
   return pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
 }

@@ -1,5 +1,6 @@
-import {useEffect, useMemo, useState} from "react";
+import {lazy, Suspense, useEffect, useMemo, useState} from "react";
 import {useAccount} from "wagmi";
+import {EmbeddedPageContext} from "@/components/PageHeader";
 import {ApprovalRequestCard, PaymentIntentCard} from "@/components/Approvals";
 import {CopyButton} from "@/components/AgentWallet";
 import {Empty, ErrorBanner, Facts, PageTitle, PolicySteps, Result, Segmented, Skeleton, statusResult, usdc, type Step} from "@/components/ui";
@@ -11,7 +12,20 @@ import {navigateTo} from "@/lib/router";
 import {formatTimestamp, timeAgo} from "@/lib/time";
 
 type Payment = AppSnapshot["payments"][number];
-type View = "paid" | "received";
+type View = "paid" | "received" | "memory";
+
+const AgentMemoryPage = lazy(() => import("@/app/memory/page"));
+
+function changeViewUrl(view: View) {
+  const url = new URL(window.location.href);
+  if (view === "memory") url.searchParams.set("view", "memory");
+  else url.searchParams.delete("view");
+  window.history.replaceState(window.history.state, "", url);
+}
+
+function readView(): View {
+  return new URLSearchParams(window.location.search).get("view") === "memory" ? "memory" : "paid";
+}
 type ResultFilter = "all" | "settled" | "blocked" | "failed";
 
 function readReceipt() {
@@ -43,7 +57,7 @@ export default function PaymentsPage() {
   const received = all.filter((payment) => me && payment.publisherAddress.toLowerCase() === me);
   const paid = all.filter((payment) => !me || payment.publisherAddress.toLowerCase() !== me);
 
-  const [view, setView] = useState<View>("paid");
+  const [view, setView] = useState<View>(readView);
   const [result, setResult] = useState<ResultFilter>("all");
   const [agentFilter, setAgentFilter] = useState("all");
   const [query, setQuery] = useState("");
@@ -133,11 +147,19 @@ export default function PaymentsPage() {
         <Segmented
           label="Which payments"
           value={view}
-          onChange={(next) => { setView(next); setAgentFilter("all"); }}
-          options={[{value: "paid", label: "Paid by your agents", count: paid.length}, {value: "received", label: "Received by you", count: received.length}]}
+          onChange={(next) => { setView(next); setAgentFilter("all"); changeViewUrl(next); }}
+          options={[{value: "paid", label: "Paid by your agents", count: paid.length}, {value: "received", label: "Received by you", count: received.length}, {value: "memory", label: "By service and purpose"}]}
         />
       </div>
 
+      {view === "memory" ? (
+        <div className="mt-6">
+          <EmbeddedPageContext.Provider value>
+            <Suspense fallback={<Skeleton className="h-40 w-full" />}><AgentMemoryPage /></Suspense>
+          </EmbeddedPageContext.Provider>
+        </div>
+      ) : (
+      <>
       <dl className="mt-6 flex flex-wrap gap-x-14 gap-y-4">
         {totals.map((total) => (
           <div key={total.label}>
@@ -223,6 +245,8 @@ export default function PaymentsPage() {
 
         {selected ? <ReceiptPanel payment={selected} agentLabel={agents.find((agent) => agent.id === selected.agentId)} onClose={() => select(null)} /> : null}
       </div>
+      </>
+      )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import {usePlatformSnapshot} from "@/hooks/useAppSnapshot";
+import {formatCount, formatUsd, usePlatformStats} from "@/lib/stats";
 import {navigateTo} from "@/lib/router";
 import {Logo} from "@/components/Logo";
 import {Result, type ResultKind} from "@/components/ui";
@@ -55,8 +56,8 @@ app.get(
 
 const plans = [
   {name: "Pay as you go", price: "Free", unit: "to start", features: ["Agent wallets and spending policies", "Escrow, Swap and Save / Earn", "2% fee on settled x402 volume"], cta: "Create an agent wallet", href: "/home", first: true},
-  {name: "Developer analytics", price: "29", unit: "USDC a month", features: ["Gross, fee and net revenue per endpoint", "Paid-call receipts with x402 links", "Builder revenue dashboard"], cta: "Choose Developer analytics", href: "/developer"},
-  {name: "Premium agent automation", price: "49", unit: "USDC a month", features: ["Weekly and monthly budgets", "Cooldowns, expiry and unit limits", "Onchain policy enforcement"], cta: "Choose Premium automation", href: "/agents"},
+  {name: "Developer analytics", price: "29", unit: "USDC a month", features: ["Gross, fee and net revenue per endpoint", "Paid-call receipts with x402 links", "Builder revenue dashboard"], cta: "Choose Developer analytics", href: "/developer#plan"},
+  {name: "Premium agent automation", price: "49", unit: "USDC a month", features: ["Weekly and monthly budgets", "Cooldowns, expiry and unit limits", "Onchain policy enforcement"], cta: "Choose Premium automation", href: "/agents#plan"},
   {name: "Enterprise wallet policy", price: "299", unit: "USDC a month", features: ["Policies across many agents", "Compliance export", "Team review workflow"], cta: "Contact the team", href: CONTACT}
 ];
 
@@ -195,6 +196,8 @@ export default function LandingPage() {
           </ul>
         </section>
 
+        <NumbersStrip />
+
         <section id="status" aria-labelledby="st-title" className="mt-20 flex flex-wrap gap-x-14 gap-y-5 md:mt-32">
           <div className="min-w-0 max-w-[420px] flex-[1_1_320px]">
             <h2 id="st-title" className={H2}>What's live</h2>
@@ -238,5 +241,37 @@ export default function LandingPage() {
         </footer>
       </main>
     </div>
+  );
+}
+
+/** Live platform totals; hidden when the API can't be reached, so the page never shows zeros that aren't real. */
+function NumbersStrip() {
+  const stats = usePlatformStats();
+  if (stats.isError) return null;
+  const data = stats.data;
+  const figures = [
+    {label: "Agents created", value: formatCount(data?.agents.created)},
+    {label: "Agent wallets", value: formatCount(data?.agents.wallets)},
+    {label: "Settled", value: formatUsd(data?.payments.volumeUsdc)},
+    {label: "Swapped", value: formatUsd(data?.swaps.volumeUsdc)}
+  ];
+  return (
+    <section aria-labelledby="numbers-title" className="mt-20 md:mt-32">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h2 id="numbers-title" className={H2}>Nexora so far</h2>
+        <Link href="/stats" className="text-link text-[15px]">See all the numbers</Link>
+      </div>
+      <dl className="mt-6 grid grid-cols-2 gap-x-10 gap-y-6 border-t border-[rgb(var(--c-line)/0.08)] pt-6 md:grid-cols-4">
+        {figures.map((figure) => (
+          <div key={figure.label}>
+            <dt className="text-[14px] text-muted">{figure.label}</dt>
+            <dd className="mt-1 text-[36px] font-medium leading-none tracking-[-0.045em] text-fg tabular-nums">
+              {stats.isLoading ? <span className="shimmer inline-block h-9 w-24 rounded-md align-middle" /> : figure.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-4 text-[13px] text-faint">Live from Nexora's testnets.</p>
+    </section>
   );
 }

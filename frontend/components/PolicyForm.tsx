@@ -297,7 +297,9 @@ export function PolicyForm({
             // Each agent keeps its own envelope requirement: copying must not
             // lock out an agent that has no signed mandate.
             policyV2: {...v2, requireEnvelope: Boolean(agent.policy.v2?.requireEnvelope)},
-            txHash: null
+            txHash: null,
+            // Copying limits doesn't pause or resume anyone.
+            active: agent.policy.active
           })
         )
       );
@@ -416,7 +418,9 @@ export function PolicyForm({
           recipientAllowlist: recipientItems,
           chainId: selectedChainId,
           policyV2: v2,
-          txHash: savedTxHash
+          txHash: savedTxHash,
+          // Saving new limits keeps a paused agent paused; Resume is a separate action.
+          active: policyAgent.policy?.active
         }),
         onStage(stage) {
           if (stage === "waiting_registration") {
@@ -1112,7 +1116,7 @@ function Toggle({checked, onChange, disabled = false}: {checked: boolean; onChan
       }}
       className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50 ${checked ? "bg-plasma" : "bg-white/[0.14]"}`}
     >
-      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all duration-200 ${checked ? "left-[22px]" : "left-0.5"}`} />
+      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-[#fff] shadow transition-all duration-200 ${checked ? "left-[22px]" : "left-0.5"}`} />
     </button>
   );
 }

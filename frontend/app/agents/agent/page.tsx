@@ -2,12 +2,14 @@ import {lazy, Suspense, useEffect, useState} from "react";
 import {useAccount} from "wagmi";
 import {AgentAvatar} from "@/components/AgentAvatar";
 import {AgentIdentityPanel} from "@/components/AgentIdentityPanel";
+import {AgentCommandModal} from "@/components/AgentCommandModal";
 import {AgentFunding, AgentWalletList, CopyButton} from "@/components/AgentWallet";
 import {PolicyForm} from "@/components/PolicyForm";
+import {PauseAgentButton} from "@/components/PauseAgentButton";
 import {ApprovalRequestCard, PaymentIntentCard} from "@/components/Approvals";
 import {Empty, ErrorBanner, Facts, Result, Skeleton, SpendMeter, statusResult, Tabs, usdc} from "@/components/ui";
 import {useAppSnapshot} from "@/hooks/useAppSnapshot";
-import {agentHasWallet, agentHref, agentName, managedAgents, spendWindows, spentToday, waitingForYou, type AgentTab, type SnapshotAgent} from "@/lib/agents";
+import {agentHasWallet, agentHref, agentName, managedAgents, spendWindows, spentToday, waitingForYou, type AgentTab, type SnapshotAgent, operatorWallets, isExternalWallet} from "@/lib/agents";
 import type {AppSnapshot} from "@/lib/api";
 import {arcTestnet, shortAddress, supportedChains} from "@/lib/arc";
 import {navigateTo} from "@/lib/router";
@@ -27,8 +29,14 @@ function readTab(): AgentTab {
 export default function AgentPage({agentId}: {agentId: string}) {
   const {isConnected} = useAccount();
   const snapshot = useAppSnapshot();
-  const agent = managedAgents(snapshot.data).find((candidate) => candidate.id === agentId);
+  const agent = operatorWallets(snapshot.data).find((candidate) => candidate.id === agentId);
+  const external = agent ? isExternalWallet(agent) : false;
+  const [commandOpen, setCommandOpen] = useState(false);
   const [tab, setTab] = useState<AgentTab>(readTab);
+  // External wallets only have Overview, Policy and History.
+  useEffect(() => {
+    if (external && !["overview", "policy", "history"].includes(tab)) setTab("overview");
+  }, [external, tab]);
   const waiting = waitingForYou(snapshot.data, agentId);
 
   useEffect(() => {
@@ -91,8 +99,11 @@ export default function AgentPage({agentId}: {agentId: string}) {
             <span>{agent.walletKind === "external_eoa" ? "External wallet" : `Circle wallet on ${arcTestnet.name}`}</span>
           </p>
         </div>
+        {!external ? <button type="button" className="secondary-button min-h-10" onClick={() => setCommandOpen(true)}>Describe a change</button> : null}
+        {agentHasWallet(agent) ? <PauseAgentButton agent={agent} onChanged={() => snapshot.refetch()} /> : null}
         {!agentHasWallet(agent) ? <Result kind="wait">Setting up</Result> : agent.policy.active ? <Result kind="ok">Active</Result> : <Result kind="off">Paused</Result>}
       </div>
+      {!external ? <AgentCommandModal open={commandOpen} selectedAgentId={agent.id} onSelectAgent={() => undefined} onClose={() => setCommandOpen(false)} /> : null}
 
       {snapshot.isError ? (
         <ErrorBanner className="mt-6" title="Live data didn't load." text="What you see may be out of date. The agent's limits still apply." onRetry={() => snapshot.refetch()} />
@@ -103,7 +114,11 @@ export default function AgentPage({agentId}: {agentId: string}) {
           label="Agent sections"
           value={tab}
           onChange={changeTab}
-          tabs={[
+          tabs={external ? [
+            {value: "overview", label: "Overview"},
+            {value: "policy", label: "Policy"},
+            {value: "history", label: "History"}
+          ] : [
             {value: "overview", label: "Overview"},
             {value: "policy", label: "Policy"},
             {value: "approvals", label: "Approvals", badge: waiting.length},
@@ -119,12 +134,12 @@ export default function AgentPage({agentId}: {agentId: string}) {
         {tab === "policy" ? (
           <div className="space-y-6">
             <PolicyForm selectedAgentId={agent.id} hideAgentPicker embedded spent={spendWindows(snapshot.data?.payments ?? [], agent.id)} />
-            <AgentIdentityPanel agentId={agent.id} operatorAddress={agent.operatorAddress} />
+            {!external ? <AgentIdentityPanel agentId={agent.id} operatorAddress={agent.operatorAddress} /> : null}
           </div>
         ) : null}
-        {tab === "approvals" ? <ApprovalsTab agent={agent} snapshot={snapshot.data} onChanged={() => snapshot.refetch()} /> : null}
-        {tab === "automation" ? <Suspense fallback={<Skeleton className="h-40 w-full" />}><AutomationPage scopeAgentId={agent.id} /></Suspense> : null}
-        {tab === "perps" ? <Suspense fallback={<Skeleton className="h-40 w-full" />}><PerpsPage agentId={agent.id} /></Suspense> : null}
+        {tab === "approvals" && !external ? <ApprovalsTab agent={agent} snapshot={snapshot.data} onChanged={() => snapshot.refetch()} /> : null}
+        {tab === "automation" && !external ? <Suspense fallback={<Skeleton className="h-40 w-full" />}><AutomationPage scopeAgentId={agent.id} /></Suspense> : null}
+        {tab === "perps" && !external ? <Suspense fallback={<Skeleton className="h-40 w-full" />}><PerpsPage agentId={agent.id} /></Suspense> : null}
         {tab === "history" ? <HistoryTab agent={agent} snapshot={snapshot.data} /> : null}
       </div>
     </div>
@@ -180,7 +195,7 @@ function OverviewTab({agent, spent, waiting, snapshot, onChanged, onTab}: {
 
         <section aria-labelledby="wallets-title" className="mt-12">
           <h2 id="wallets-title" className="text-[20px] font-semibold tracking-[-0.02em] text-fg">Wallets</h2>
-          <div className="mt-2"><AgentWalletList agent={agent} onChanged={onChanged} /></div>
+          <div className="mt-2"><AgentWalletList agent={agent} onChanged={onChanged} canAddChains={!isExternalWallet(agent)} /></div>
         </section>
       </div>
 
@@ -206,10 +221,12 @@ function OverviewTab({agent, spent, waiting, snapshot, onChanged, onTab}: {
           />
         </section>
 
-        <section aria-labelledby="funds-title" className="panel">
-          <h2 id="funds-title" className="mb-3 text-[18px] font-semibold text-fg">Balance</h2>
-          <AgentFunding agent={agent} />
-        </section>
+        {!isExternalWallet(agent) ? (
+          <section aria-labelledby="funds-title" className="panel">
+            <h2 id="funds-title" className="mb-3 text-[18px] font-semibold text-fg">Balance</h2>
+            <AgentFunding agent={agent} />
+          </section>
+        ) : null}
       </div>
     </div>
   );

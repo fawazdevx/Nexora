@@ -1,12 +1,15 @@
 import {useEffect, useMemo, useRef, useState} from "react";
 import {createPortal} from "react-dom";
-import {ArrowDownUp, Check, CheckCircle2, ChevronDown, ExternalLink, Loader2, RefreshCw} from "lucide-react";
+import {ArrowDownUp, Check, ChevronDown, ExternalLink, Loader2, RefreshCw} from "lucide-react";
 import {formatUnits} from "viem";
 import {useAccount} from "wagmi";
+import {useConnectModal} from "@rainbow-me/rainbowkit";
 import toast from "react-hot-toast";
-import {PageHeader} from "@/components/PageHeader";
+import {Facts, PageTitle, PolicySteps, Result, Segmented, Skeleton, type Step} from "@/components/ui";
 import {arcTestnet, shortAddress, switchToArc} from "@/lib/arc";
 import {userFacingPaymentError} from "@/lib/user-errors";
+import {apiPost} from "@/lib/api";
+import {executePeachSwap, quotePeachSwap, type PeachSwapQuote} from "@/lib/peach";
 import {
   executeSynthraSwap,
   executeXyloNetSwap,
@@ -21,15 +24,20 @@ import {
 } from "@/lib/contracts";
 
 const tokens = Object.keys(xylonetSwapTokens) as XyloNetSwapToken[];
-const routeVenues = ["XyloNet", "Synthra"] as const;
+const venues = ["XyloNet", "Synthra", "Peach"] as const;
+type Venue = typeof venues[number];
 const swapFeeBps = Number(import.meta.env.VITE_SWAP_FEE_BPS ?? "0");
 const swapFeeRecipient = import.meta.env.VITE_SWAP_FEE_RECIPIENT ?? "";
+const explorer = arcTestnet.explorerUrl.replace(/\/$/, "");
 
-const SLIPPAGE_PRESETS: Array<[string, string]> = [
-  ["0.5%", "50"],
-  ["1%", "100"],
-  ["3%", "300"]
+const SLIPPAGE_PRESETS = [
+  {value: "50", label: "0.5%"},
+  {value: "100", label: "1%"},
+  {value: "300", label: "3%"}
 ];
+
+/** A route whose rate is this far from the middle of the others gets a warning. */
+const RATE_WARNING = 0.1;
 
 const TOKEN_META: Record<XyloNetSwapToken, {name: string; glyph: string; gradient: string}> = {
   USDC: {name: "USD Coin", glyph: "$", gradient: "from-[#2775ca] to-[#1b5fa6]"},
@@ -37,111 +45,87 @@ const TOKEN_META: Record<XyloNetSwapToken, {name: string; glyph: string; gradien
   USYC: {name: "US Yield Coin", glyph: "%", gradient: "from-mint to-emerald-500"}
 };
 
-type RoutePreview = {
-  venue: typeof routeVenues[number];
-  status: "best" | "available" | "quoteOnly" | "unavailable" | "error" | "idle";
-  output?: string;
-  message: string;
-};
-
-type AggregatorQuote = XyloNetSwapQuote | SynthraSwapQuote;
-
-function txToast(title: string, hash: string) {
-  const href = `${arcTestnet.explorerUrl.replace(/\/$/, "")}/tx/${hash}`;
-  return (
-    <span>
-      {title} ·{" "}
-      <a href={href} target="_blank" rel="noreferrer" className="font-semibold text-mint underline-offset-2 hover:underline">
-        View tx
-      </a>
-    </span>
-  );
-}
+type AggregatorQuote = XyloNetSwapQuote | SynthraSwapQuote | PeachSwapQuote;
+type SwapStep = "idle" | "approve" | "swap" | "confirmed";
+type RouteRow = {venue: Venue; quote?: AggregatorQuote; reason: string};
 
 function routeSupportsNexoraFee(quote: AggregatorQuote) {
   return (quote as AggregatorQuote & {supportsNexoraFee?: boolean}).supportsNexoraFee === true;
 }
 
+function txToast(title: string, hash: string) {
+  return (
+    <span>
+      {title}.{" "}
+      <a href={`${explorer}/tx/${hash}`} target="_blank" rel="noreferrer" className="font-medium text-violet-text underline-offset-2 hover:underline">
+        View transaction
+      </a>
+    </span>
+  );
+}
+
 export default function SwapPage() {
   const {address, chain, isConnected} = useAccount();
+  const {openConnectModal} = useConnectModal();
   const [amount, setAmount] = useState("1");
   const [tokenIn, setTokenIn] = useState<XyloNetSwapToken>("USDC");
   const [tokenOut, setTokenOut] = useState<XyloNetSwapToken>("EURC");
   const [slippageBps, setSlippageBps] = useState("100");
-  const [quote, setQuote] = useState<AggregatorQuote | null>(null);
-  const [routes, setRoutes] = useState<RoutePreview[]>(defaultRoutes());
+  const [rows, setRows] = useState<RouteRow[]>([]);
+  const [chosen, setChosen] = useState<Venue | null>(null);
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
   const [balance, setBalance] = useState<{token: XyloNetSwapToken; formatted: string} | null>(null);
   const [balanceLoading, setBalanceLoading] = useState(false);
   const [executing, setExecuting] = useState(false);
-  const [swapStep, setSwapStep] = useState<"idle" | "approve" | "swap" | "confirmed">("idle");
+  const [swapStep, setSwapStep] = useState<SwapStep>("idle");
   const [txHash, setTxHash] = useState<string | null>(null);
   const quoteRequestId = useRef(0);
 
   const onArc = chain?.id === arcTestnet.id;
   const amountNumber = Number(amount);
-  const routeSupported = isXyloNetRouteSupported(tokenIn, tokenOut);
-  const executableQuote = quote?.venue === "XyloNet" || quote?.venue === "Synthra";
-  const swapDisabled = !quote || !executableQuote || executing || loading;
+  const live = rows.filter((row): row is RouteRow & {quote: AggregatorQuote} => Boolean(row.quote));
+  const best = live[0]?.quote ?? null;
+  const quote = (chosen && live.find((row) => row.venue === chosen)?.quote) || best;
   const minReceived = useMemo(() => {
-    if (!quote) return "0.00";
+    if (!quote) return "0";
     const minRaw = quote.amountOutRaw * BigInt(10_000 - Number(slippageBps)) / 10_000n;
     return formatUnits(minRaw, xylonetSwapTokens[quote.tokenOut].decimals);
   }, [quote, slippageBps]);
-  const exchangeRate = useMemo(() => {
-    if (!quote) return null;
-    const input = Number(quote.amountIn);
-    if (!Number.isFinite(input) || input <= 0) return null;
-    return Number(quote.amountOut) / input;
-  }, [quote]);
+  const rateOf = (item: AggregatorQuote) => Number(item.amountOut) / Number(item.amountIn);
+  const middleRate = useMemo(() => {
+    const rates = live.map((row) => rateOf(row.quote)).filter(Number.isFinite).sort((a, b) => a - b);
+    return rates.length >= 2 ? rates[Math.floor((rates.length - 1) / 2)] : null;
+  }, [live]);
+  const farFromOthers = (item: AggregatorQuote) => middleRate !== null && Math.abs(rateOf(item) / middleRate - 1) > RATE_WARNING;
   const balanceNumber = Number(balance?.formatted ?? "0");
   const feeConfigured = Number.isFinite(swapFeeBps) && swapFeeBps > 0 && Boolean(swapFeeRecipient);
   const feeCollectible = feeConfigured && Boolean(quote && routeSupportsNexoraFee(quote));
   const feeUnavailable = feeConfigured && Boolean(quote) && !feeCollectible;
   const feeAmount = feeCollectible && Number.isFinite(amountNumber) ? amountNumber * swapFeeBps / 10_000 : 0;
-  const visibleRoutes = routes.filter((route) => route.venue);
+  const customSlippage = !SLIPPAGE_PRESETS.some((preset) => preset.value === slippageBps);
 
   function resetQuote() {
-    setQuote(null);
+    setRows([]);
+    setChosen(null);
     setTxHash(null);
-    setRoutes(defaultRoutes());
+    setSwapStep("idle");
   }
 
   useEffect(() => {
     const requestId = ++quoteRequestId.current;
     setTxHash(null);
-
-    if (!isConnected) {
-      setQuote(null);
-      setRoutes(defaultRoutes());
+    if (!isConnected || !onArc || !Number.isFinite(amountNumber) || amountNumber <= 0 || tokenIn === tokenOut) {
+      setRows([]);
       setStatus("");
       setLoading(false);
       return;
     }
-    if (!onArc) {
-      setQuote(null);
-      setRoutes(defaultRoutes());
-      setStatus("Switch to Arc Testnet to see live swap routes.");
-      setLoading(false);
-      return;
-    }
-    if (!Number.isFinite(amountNumber) || amountNumber <= 0 || tokenIn === tokenOut) {
-      setQuote(null);
-      setRoutes(defaultRoutes());
-      setStatus("");
-      setLoading(false);
-      return;
-    }
-
     setLoading(true);
     setStatus("");
-    const timeout = window.setTimeout(() => {
-      void refreshQuote(requestId);
-    }, 450);
-
+    const timeout = window.setTimeout(() => void refreshQuote(requestId), 450);
     return () => window.clearTimeout(timeout);
-  }, [amount, amountNumber, isConnected, onArc, tokenIn, tokenOut]);
+  }, [address, amount, amountNumber, isConnected, onArc, tokenIn, tokenOut]);
 
   useEffect(() => {
     let cancelled = false;
@@ -185,40 +169,34 @@ export default function SwapPage() {
 
   async function refreshQuote(requestId = ++quoteRequestId.current) {
     setStatus("");
-    try {
-      const settled: [PromiseSettledResult<XyloNetSwapQuote>, PromiseSettledResult<SynthraSwapQuote>] = await Promise.allSettled([
-        routeSupported
-          ? quoteXyloNetSwap({tokenIn, tokenOut, amountIn: amount})
-          : Promise.reject(new Error("No route available.")),
-        quoteSynthraSwap({tokenIn, tokenOut, amountIn: amount})
-      ]);
-      if (requestId !== quoteRequestId.current) return;
+    setLoading(true);
+    const settled = await Promise.allSettled<AggregatorQuote>([
+      isXyloNetRouteSupported(tokenIn, tokenOut)
+        ? quoteXyloNetSwap({tokenIn, tokenOut, amountIn: amount})
+        : Promise.reject(new Error("not offered")),
+      quoteSynthraSwap({tokenIn, tokenOut, amountIn: amount}),
+      // Peach quotes are tied to the wallet that will swap.
+      address
+        ? quotePeachSwap({tokenIn, tokenOut, amountIn: amount, executor: address, slippageBps: Number(slippageBps)})
+        : Promise.reject(new Error("Connect a wallet"))
+    ]);
+    if (requestId !== quoteRequestId.current) return;
 
-      const liveQuotes = settled
-        .flatMap((item) => item.status === "fulfilled" ? [item.value as AggregatorQuote] : [])
-        .sort((a, b) => a.amountOutRaw > b.amountOutRaw ? -1 : a.amountOutRaw < b.amountOutRaw ? 1 : 0);
-      const best = liveQuotes[0];
-      if (!best) {
-        throw new Error("No integrated route returned a live quote for this pair.");
-      }
-
-      setQuote(best);
-      setRoutes([
-        routePreviewFor("XyloNet", liveQuotes, settled[0]),
-        routePreviewFor("Synthra", liveQuotes, settled[1])
-      ]);
-    } catch (error) {
-      if (requestId !== quoteRequestId.current) return;
-      const message = error instanceof Error ? error.message : "Quote failed";
-      setQuote(null);
-      setRoutes([
-        {venue: "XyloNet", status: "unavailable", message: "No live route for this pair."},
-        {venue: "Synthra", status: "unavailable", message: "No live route for this pair."}
-      ]);
-      setStatus(message);
-    } finally {
-      if (requestId === quoteRequestId.current) setLoading(false);
-    }
+    const next: RouteRow[] = venues.map((venue, index) => {
+      const result = settled[index];
+      return result.status === "fulfilled"
+        ? {venue, quote: result.value, reason: routeDetail(result.value)}
+        : {venue, reason: noRouteReason(venue, result.reason, tokenIn, tokenOut)};
+    });
+    // Best price first, then routes without a quote.
+    next.sort((a, b) => {
+      if (a.quote && b.quote) return a.quote.amountOutRaw > b.quote.amountOutRaw ? -1 : a.quote.amountOutRaw < b.quote.amountOutRaw ? 1 : 0;
+      return a.quote ? -1 : b.quote ? 1 : 0;
+    });
+    setRows(next);
+    setChosen((current) => (current && next.some((row) => row.venue === current && row.quote) ? current : null));
+    if (!next.some((row) => row.quote)) setStatus(`No route has a live quote for ${amount} ${tokenIn} to ${tokenOut}. Try a smaller amount.`);
+    setLoading(false);
   }
 
   async function swap() {
@@ -226,18 +204,23 @@ export default function SwapPage() {
     setExecuting(true);
     setSwapStep("approve");
     setTxHash(null);
-    const toastId = toast.loading("Approve if needed, then confirm the swap in your wallet…");
+    const toastId = toast.loading("Approve if asked, then confirm the swap in your wallet…");
     const onStep = (step: "approving" | "swapping") => setSwapStep(step === "approving" ? "approve" : "swap");
     try {
+      const slippage = Number(slippageBps);
       const result = quote.venue === "XyloNet"
-        ? await executeXyloNetSwap({quote, slippageBps: Number(slippageBps), onStep})
-        : await executeSynthraSwap({quote, slippageBps: Number(slippageBps), onStep});
+        ? await executeXyloNetSwap({quote, slippageBps: slippage, onStep})
+        : quote.venue === "Synthra"
+          ? await executeSynthraSwap({quote, slippageBps: slippage, onStep})
+          : await executePeachSwap({quote, slippageBps: slippage, onStep});
       setTxHash(result.swapHash);
       setSwapStep("confirmed");
-      toast.success(txToast(`Swap submitted through ${quote.venue}`, result.swapHash), {id: toastId});
+      // Counts toward Nexora's public swap volume once the backend verifies it onchain.
+      if (address) void apiPost("/api/swaps", {txHash: result.swapHash, wallet: address}).catch(() => undefined);
+      toast.success(txToast(`Swap sent through ${quote.venue}`, result.swapHash), {id: toastId});
     } catch (error) {
       setSwapStep("idle");
-      toast.error(userFacingPaymentError(error, "Swap failed. Check your token balance and route, then try again."), {id: toastId});
+      toast.error(userFacingPaymentError(error, "The swap didn't go through. Check your balance and the route, then try again."), {id: toastId});
     } finally {
       setExecuting(false);
     }
@@ -249,224 +232,229 @@ export default function SwapPage() {
     resetQuote();
   }
 
+  const action = !isConnected
+    ? {label: "Connect wallet", onClick: () => openConnectModal?.(), disabled: false}
+    : !onArc
+      ? {label: `Switch to ${arcTestnet.name}`, onClick: () => void switchToArc(), disabled: false}
+      : executing
+        ? {label: swapStep === "approve" ? "Waiting for approval…" : "Waiting for the swap…", onClick: () => undefined, disabled: true}
+        : loading
+          ? {label: "Finding routes…", onClick: () => undefined, disabled: true}
+          : !Number.isFinite(amountNumber) || amountNumber <= 0
+            ? {label: "Enter an amount", onClick: () => undefined, disabled: true}
+            : quote
+              ? {label: `Swap through ${quote.venue}`, onClick: () => void swap(), disabled: false}
+              : {label: "No route for this pair", onClick: () => undefined, disabled: true};
+
+  const steps: Step[] = [
+    {kind: swapStep === "approve" ? "wait" : "done", label: `Approve ${tokenIn}`, detail: "Skipped when the router can already spend it."},
+    {kind: swapStep === "swap" ? "wait" : swapStep === "confirmed" ? "done" : "go", label: "Swap", detail: quote ? `Through ${quote.venue}` : undefined},
+    {kind: txHash ? "done" : "go", label: "Sent", detail: txHash ? "Your wallet sent the swap to the network." : undefined}
+  ];
+
   return (
-    <div className="space-y-6 animate-fade-in">
-      <PageHeader
-        kicker="DEX aggregator"
+    <div>
+      <PageTitle
         title="Swap"
-        description="Compare live routes on Arc Testnet, then swap from your own wallet. Nexora never holds your tokens."
+        sub={`Compare live routes on ${arcTestnet.name}, then swap from your own wallet. Nexora never holds your tokens.`}
       />
 
-      <section className="grid gap-6 lg:grid-cols-[minmax(0,540px)_1fr]">
-        <div className="panel space-y-4">
-          <SwapBox
+      <div className="mt-8 flex flex-wrap items-start gap-x-10 gap-y-8">
+        <section aria-label="Swap" className="panel w-full min-w-0 flex-[1_1_400px] lg:max-w-[470px]">
+          <AmountField
             label="You pay"
-            amount={amount}
             token={tokenIn}
-            balance={balance?.token === tokenIn ? balance.formatted : null}
-            balanceLoading={balanceLoading}
-            onHalf={() => setAmountFromBalance(0.5)}
-            onMax={() => setAmountFromBalance(1)}
-            onAmountChange={(value) => {
-              setAmount(value);
-              resetQuote();
-            }}
             onTokenChange={updateTokenIn}
-          />
+            aside={isConnected && onArc ? (
+              <span className="flex items-center gap-3 text-[13px] text-muted">
+                <span>Balance {balanceLoading ? "…" : balance?.token === tokenIn ? balance.formatted : "0"}</span>
+                <button type="button" className="text-link" onClick={() => setAmountFromBalance(0.5)}>Half</button>
+                <button type="button" className="text-link" onClick={() => setAmountFromBalance(1)}>Max</button>
+              </span>
+            ) : null}
+          >
+            <input
+              className="w-full min-w-0 bg-transparent text-[32px] font-medium tracking-[-0.03em] text-fg outline-none placeholder:text-faint"
+              value={amount}
+              onChange={(event) => {
+                setAmount(event.target.value.replace(",", "."));
+                resetQuote();
+              }}
+              inputMode="decimal"
+              aria-label={`Amount of ${tokenIn} to pay`}
+              placeholder="0"
+            />
+          </AmountField>
 
-          <div className="flex justify-center">
-            <button type="button" className="secondary-button h-11 min-h-11 w-11 rounded-full p-0 transition-all duration-300 hover:rotate-180 hover:scale-110 hover:border-plasma/40" onClick={flipPair} aria-label="Flip swap pair">
-              <ArrowDownUp size={18} />
+          <div className="relative z-10 -my-3 flex justify-center">
+            <button
+              type="button"
+              onClick={flipPair}
+              aria-label={`Swap ${tokenOut} for ${tokenIn} instead`}
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-raised text-soft shadow-[0_0_0_4px_rgb(var(--c-panel)),inset_0_0_0_1px_rgb(var(--c-line)/0.14)] transition-colors hover:text-fg"
+            >
+              <ArrowDownUp size={16} aria-hidden="true" />
             </button>
           </div>
 
-          <SwapBox
-            label="You receive"
-            amount={quote?.amountOut ?? ""}
-            token={tokenOut}
-            onAmountChange={() => undefined}
-            onTokenChange={updateTokenOut}
-            readOnly
-            loading={loading}
-            placeholder="0.00"
-          />
+          <AmountField label="You receive" token={tokenOut} onTokenChange={updateTokenOut}>
+            {loading ? (
+              <Skeleton className="h-10 w-36" />
+            ) : (
+              <output className={`block truncate text-[32px] font-medium tracking-[-0.03em] ${quote ? "text-fg" : "text-faint"}`} aria-live="polite">
+                {quote ? trimTokenAmount(quote.amountOut) : "0"}
+              </output>
+            )}
+          </AmountField>
 
-          {exchangeRate ? (
-            <div className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 text-sm">
-              <span className="text-slate-400">Rate</span>
-              <span className="font-semibold text-white">1 {tokenIn} ≈ {trimTokenAmount(String(exchangeRate))} {tokenOut}</span>
-            </div>
-          ) : null}
+          <div className="mt-3 flex min-h-6 items-center justify-between gap-3 text-[13px] text-muted">
+            <span>{quote ? `1 ${tokenIn} = ${trimTokenAmount(String(rateOf(quote)))} ${tokenOut}` : ""}</span>
+            {isConnected && onArc ? (
+              <button type="button" className="flex items-center gap-1.5 text-link" onClick={() => void refreshQuote()} disabled={loading}>
+                <RefreshCw size={13} aria-hidden="true" className={loading ? "animate-spin" : ""} />
+                Refresh
+              </button>
+            ) : null}
+          </div>
 
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-sm font-semibold text-slate-300">Max slippage</span>
-              <span className={onArc ? "text-xs font-bold text-mint" : "text-xs font-bold text-orchid"}>{onArc ? "Arc Testnet" : "Switch needed"}</span>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {SLIPPAGE_PRESETS.map(([label, bps]) => (
-                <button
-                  key={bps}
-                  type="button"
-                  onClick={() => setSlippageBps(bps)}
-                  className={`rounded-lg border px-3 py-1.5 text-sm font-semibold transition ${slippageBps === bps ? "border-plasma/40 bg-gradient-to-br from-plasma/[0.2] to-plasma/[0.08] text-white" : "border-white/[0.1] bg-white/[0.04] text-slate-300 hover:border-plasma/30 hover:text-white"}`}
-                >
-                  {label}
-                </button>
-              ))}
-              <div className={`flex items-center gap-1 rounded-lg border px-3 py-1.5 text-sm ${SLIPPAGE_PRESETS.some(([, bps]) => bps === slippageBps) ? "border-white/[0.1] bg-white/[0.04]" : "border-plasma/40 bg-plasma/[0.12]"}`}>
+          <div className="mt-5">
+            <span className="text-[14px] font-medium text-soft">Max slippage</span>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              <Segmented
+                label="Max slippage"
+                value={customSlippage ? "custom" : slippageBps}
+                onChange={(value) => { if (value !== "custom") setSlippageBps(value); }}
+                options={SLIPPAGE_PRESETS}
+              />
+              <label className="relative">
+                <span className="sr-only">Custom slippage in percent</span>
                 <input
+                  className={`field h-11 w-[92px] pr-7 text-right ${customSlippage ? "shadow-[inset_0_0_0_1px_rgb(var(--c-violet)/0.6)]" : ""}`}
                   inputMode="decimal"
                   value={(Number(slippageBps) / 100).toString()}
-                  onChange={(event) => setSlippageBps(String(Math.max(0, Math.round((Number(event.target.value) || 0) * 100))))}
-                  className="w-10 bg-transparent text-right font-semibold text-white outline-none"
-                  aria-label="Custom slippage"
+                  onChange={(event) => setSlippageBps(String(Math.min(5000, Math.max(0, Math.round((Number(event.target.value) || 0) * 100)))))}
                 />
-                <span className="text-slate-400">%</span>
-              </div>
+                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[14px] text-muted">%</span>
+              </label>
             </div>
           </div>
 
-          {!onArc ? (
-            <button type="button" className="action-button min-h-12 w-full" onClick={() => void switchToArc()}>
-              Switch to Arc
-            </button>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-[56px_1fr]">
-              <button type="button" className="secondary-button min-h-12 px-0 transition-all duration-200 hover:rotate-180" onClick={() => void refreshQuote()} disabled={loading || !isConnected} aria-label="Refresh quote">
-                <RefreshCw size={17} className={loading ? "animate-spin" : ""} />
-              </button>
-              <button type="button" className="action-button min-h-12" onClick={() => void swap()} disabled={swapDisabled}>
-                {executing ? <Loader2 size={17} className="animate-spin" /> : null}
-                {executing ? swapButtonLabel(swapStep) : quote ? `Swap through ${quote.venue}` : "No executable route"}
-              </button>
-            </div>
-          )}
+          <button type="button" className="action-button mt-6 min-h-12 w-full" onClick={action.onClick} disabled={action.disabled} aria-busy={executing || loading || undefined}>
+            {executing ? <Loader2 size={17} className="animate-spin" aria-hidden="true" /> : null}
+            {action.label}
+          </button>
+          {status ? <p role="status" className="mt-3 text-[13px] text-muted">{status}</p> : null}
 
           {quote ? (
-            <div className="rounded-xl border border-mint/30 bg-gradient-to-br from-mint/15 to-mint/5 p-5 text-sm shadow-[0_0_24px_rgba(110,231,183,0.15)]">
-              <div className="flex items-center justify-between gap-3">
-                <span className="font-semibold text-slate-300">Best route</span>
-                <span className="font-bold text-white">{quote.venue}</span>
-              </div>
-              <div className="mt-3 flex items-center justify-between gap-3">
-                <span className="font-semibold text-slate-300">Minimum received</span>
-                <span className="font-bold text-white">{trimTokenAmount(minReceived)} {quote.tokenOut}</span>
-              </div>
-              <div className="mt-3 flex items-center justify-between gap-3">
-                <span className="font-semibold text-slate-300">Router</span>
-                <span className="font-bold text-white">{shortAddress(quote.router)}</span>
-              </div>
-              {quote.venue === "Synthra" ? (
-                <div className="mt-3 flex items-center justify-between gap-3">
-                  <span className="font-semibold text-slate-300">Fee tier</span>
-                  <span className="font-bold text-white">{quote.feeTier / 10_000}%</span>
-                </div>
-              ) : null}
-              <div className="mt-3 flex items-center justify-between gap-3">
-                <span className="font-semibold text-slate-300">Slippage protection</span>
-                <span className="font-bold text-white">{Number(slippageBps) / 100}% max</span>
-              </div>
-              {feeCollectible ? (
-                <div className="mt-3 flex items-center justify-between gap-3">
-                  <span className="font-semibold text-slate-300">Nexora swap fee</span>
-                  <span className="font-bold text-white">{feeAmount.toFixed(6)} {tokenIn}</span>
-                </div>
-              ) : null}
-              {feeUnavailable ? (
-                <div className="mt-3 rounded-lg border border-white/[0.08] bg-slate-950/40 p-3 text-xs leading-5 text-slate-400">
-                  Nexora swap fee is configured, but this route does not expose a verified fee-recipient path. No Nexora fee is displayed or recorded for this swap.
-                </div>
-              ) : null}
-            </div>
+            <Facts
+              className="mt-5"
+              items={[
+                {label: "You receive at least", value: `${trimTokenAmount(minReceived)} ${quote.tokenOut}`},
+                {label: "Route", value: <span className="block text-right">{quote.venue}<span className="block text-[13px] text-muted">{routeDetail(quote)}</span></span>},
+                {label: "Router", value: <a className="text-link inline-flex items-center gap-1 font-mono text-[13px]" href={`${explorer}/address/${quote.router}`} target="_blank" rel="noreferrer">{shortAddress(quote.router)}<ExternalLink size={12} aria-hidden="true" /></a>},
+                ...(feeCollectible ? [{label: "Nexora fee", value: `${feeAmount.toFixed(6)} ${tokenIn}`}] : [])
+              ]}
+            />
           ) : null}
+          {feeUnavailable ? <p className="mt-2 text-[13px] text-faint">This route has no verified way to pay Nexora's swap fee, so no fee is charged.</p> : null}
 
           {executing || swapStep === "confirmed" ? (
-            <div className="grid gap-2.5 rounded-xl border border-white/[0.1] bg-gradient-to-br from-white/[0.06] to-white/[0.03] p-5 text-sm backdrop-blur-sm">
-              {[
-                ["Approval", swapStep === "approve" ? "Pending" : "Ready"],
-                ["Swap", swapStep === "swap" ? "Pending" : swapStep === "confirmed" ? "Submitted" : "Waiting"],
-                ["Receipt", txHash ? "Available" : "Pending"]
-              ].map(([label, value]) => (
-                <div key={label} className="flex items-center justify-between gap-3">
-                  <span className="font-semibold text-slate-400">{label}</span>
-                  <span className={value === "Pending" ? "font-bold text-orchid" : value === "Available" || value === "Submitted" || value === "Ready" ? "font-bold text-mint drop-shadow-[0_0_8px_rgba(110,231,183,0.4)]" : "font-semibold text-slate-500"}>{value}</span>
-                </div>
-              ))}
+            <div className="mt-6">
+              <PolicySteps steps={steps} />
+              {txHash ? (
+                <a className="text-link mt-3 inline-flex items-center gap-1 text-[14px]" href={`${explorer}/tx/${txHash}`} target="_blank" rel="noreferrer">
+                  View transaction <ExternalLink size={13} aria-hidden="true" />
+                </a>
+              ) : null}
             </div>
           ) : null}
+        </section>
 
-          {txHash ? (
-            <a className="secondary-button min-h-10 justify-center text-sm" href={`${arcTestnet.explorerUrl}/tx/${txHash}`} target="_blank" rel="noreferrer">
-              View transaction <ExternalLink size={16} />
-            </a>
-          ) : null}
+        <section aria-labelledby="routes-title" className="min-w-0 flex-[999_1_420px]">
+          <h2 id="routes-title" className="text-[20px] font-semibold tracking-[-0.02em] text-fg">Routes</h2>
+          <p className="mt-1 text-[14px] text-muted">Best price first. Choose another route to swap through it instead.</p>
 
-          {status ? <p className="break-words rounded-xl border border-white/[0.1] bg-gradient-to-br from-white/[0.08] to-white/[0.04] p-4 text-sm font-medium text-slate-300 shadow-inner backdrop-blur-sm">{status}</p> : null}
-        </div>
-
-        <div className="panel">
-          <div className="mb-5 flex items-center justify-between gap-3">
-            <div>
-              <p className="text-sm font-semibold text-slate-400">Route comparison</p>
-              <h2 className="mt-1 text-xl font-bold text-white">Best available price</h2>
-            </div>
-            {quote ? <CheckCircle2 className="text-mint drop-shadow-[0_0_12px_rgba(110,231,183,0.5)]" size={24} /> : null}
-          </div>
-
-          {!isConnected ? (
-            <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-6 py-12 text-center">
-              <p className="max-w-xs text-sm leading-6 text-slate-400">Connect your wallet on Arc Testnet to preview live routes across integrated venues.</p>
-            </div>
+          {!isConnected || !onArc ? (
+            <p className="mt-6 text-[14px] text-muted">
+              {!isConnected ? "Connect your wallet to compare live routes." : `Switch to ${arcTestnet.name} to compare live routes.`}
+            </p>
           ) : loading ? (
-            <div className="grid gap-3">
-              {routeVenues.map((venue) => (
-                <div key={venue} className="surface p-5">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="space-y-2">
-                      <div className="shimmer h-4 w-24 rounded" />
-                      <div className="shimmer h-3 w-40 rounded" />
-                    </div>
-                    <div className="shimmer h-6 w-14 rounded-full" />
-                  </div>
-                  <div className="shimmer mt-4 h-9 w-full rounded-xl" />
-                </div>
-              ))}
+            <div className="mt-4 space-y-2" role="status" aria-label="Finding routes">
+              {venues.map((venue) => <Skeleton key={venue} className="h-[68px] w-full" />)}
             </div>
+          ) : rows.length === 0 ? (
+            <p className="mt-6 text-[14px] text-muted">Enter an amount to compare routes.</p>
           ) : (
-            <div className="grid gap-3">
-              {visibleRoutes.map((route) => {
-                const dim = route.status === "unavailable" || route.status === "error" || route.status === "idle";
+            <div role="radiogroup" aria-label="Route to swap through" className="mt-4 space-y-2">
+              {rows.map((row) => {
+                const selected = Boolean(row.quote && quote?.venue === row.venue);
+                const isBest = Boolean(row.quote && best?.venue === row.venue);
+                const warn = row.quote ? farFromOthers(row.quote) : false;
                 return (
-                  <div key={route.venue} className={`surface p-5 transition-all duration-200 ${dim ? "opacity-60" : "hover:scale-[1.01]"}`}>
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <p className="font-bold text-white">{route.venue}</p>
-                        <p className="mt-1.5 text-sm font-medium text-slate-400">{route.message}</p>
-                      </div>
-                      <RouteStatus status={route.status} />
-                    </div>
-                    {route.output ? (
-                      <div className="mt-4 rounded-xl bg-slate-950/70 px-4 py-3 text-sm font-medium text-slate-300 backdrop-blur-sm">
-                        Output: <span className="font-bold text-white">{route.output} {tokenOut}</span>
-                      </div>
-                    ) : null}
-                  </div>
+                  <button
+                    key={row.venue}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    disabled={!row.quote || executing}
+                    onClick={() => setChosen(row.venue)}
+                    className={`flex w-full items-center gap-4 rounded-[14px] px-4 py-3.5 text-left transition-colors ${
+                      selected
+                        ? "bg-[rgb(var(--c-violet)/0.14)] shadow-[inset_0_0_0_1px_rgb(var(--c-violet)/0.55)]"
+                        : row.quote
+                          ? "bg-panel shadow-[inset_0_0_0_1px_rgb(var(--c-line)/0.08)] hover:bg-raised"
+                          : "cursor-default bg-transparent shadow-[inset_0_0_0_1px_rgb(var(--c-line)/0.06)]"
+                    }`}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className={`block text-[15px] font-medium ${row.quote ? "text-fg" : "text-muted"}`}>{row.venue}</span>
+                      <span className="block text-[13px] text-muted">{row.reason}</span>
+                      {warn ? <span className="mt-0.5 block text-[13px] text-amber">Rate is far from the other routes. Testnet pools can be thin.</span> : null}
+                    </span>
+                    {row.quote ? (
+                      <span className="shrink-0 text-right">
+                        <span className="block text-[16px] font-medium tabular-nums text-fg">{trimTokenAmount(row.quote.amountOut)} {row.quote.tokenOut}</span>
+                        <span className="block text-[13px]">
+                          {isBest ? <Result kind="ok">Best price</Result> : selected ? <Result kind="go">Selected</Result> : <span className="text-faint">Live</span>}
+                        </span>
+                      </span>
+                    ) : (
+                      <Result kind="off" className="shrink-0 text-[13px]">No route</Result>
+                    )}
+                  </button>
                 );
               })}
             </div>
           )}
-        </div>
-      </section>
+          <p className="mt-4 text-[13px] text-faint">Testnet pools are small, so prices here can be far from real exchange rates.</p>
+        </section>
+      </div>
     </div>
   );
+}
+
+function routeDetail(quote: AggregatorQuote) {
+  if (quote.venue === "XyloNet") return `Pool ${shortAddress(quote.pool)}`;
+  if (quote.venue === "Synthra") return `${quote.feeTier / 10_000}% fee pool`;
+  return `${quote.hops} pool${quote.hops === 1 ? "" : "s"} via the Peach aggregator`;
+}
+
+/** Why a route has no quote, in words a person can act on. */
+function noRouteReason(venue: Venue, error: unknown, tokenIn: XyloNetSwapToken, tokenOut: XyloNetSwapToken) {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  if (venue === "XyloNet" && message === "not offered") return `No ${tokenIn} to ${tokenOut} pool.`;
+  if (/not available on Synthra/i.test(message)) return `Synthra only routes USDC to EURC here.`;
+  if (/liquidity|sub_graph|no live|no route/i.test(message)) return "Not enough liquidity for this amount.";
+  if (/router mismatch|unexpected router/i.test(message)) return "Quote was for an unconfirmed router, so it was refused.";
+  if (/fetch|network|timeout|failed to/i.test(message)) return "The quote service didn't answer. Refresh to try again.";
+  return "No live quote right now.";
 }
 
 function TokenBadge({token, size = 24}: {token: XyloNetSwapToken; size?: number}) {
   const meta = TOKEN_META[token];
   return (
     <span
-      className={`flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${meta.gradient} font-bold text-white shadow-[0_0_12px_rgba(0,0,0,0.3)]`}
+      className={`flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${meta.gradient} font-bold text-[#fff]`}
       style={{width: size, height: size, fontSize: size * 0.5}}
       aria-hidden="true"
     >
@@ -475,23 +463,39 @@ function TokenBadge({token, size = 24}: {token: XyloNetSwapToken; size?: number}
   );
 }
 
-function TokenPicker({value, onChange}: {value: XyloNetSwapToken; onChange: (value: XyloNetSwapToken) => void}) {
+function AmountField({label, token, onTokenChange, aside, children}: {
+  label: string;
+  token: XyloNetSwapToken;
+  onTokenChange: (value: XyloNetSwapToken) => void;
+  aside?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-[16px] bg-ground px-4 pb-4 pt-3 shadow-[inset_0_0_0_1px_rgb(var(--c-line)/0.08)] focus-within:shadow-[inset_0_0_0_1px_rgb(var(--c-violet)/0.5)]">
+      <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-3">
+        <span className="text-[14px] font-medium text-soft">{label}</span>
+        {aside}
+      </div>
+      <div className="mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+        <div className="min-w-0">{children}</div>
+        <TokenPicker value={token} onChange={onTokenChange} label={label} />
+      </div>
+    </div>
+  );
+}
+
+function TokenPicker({value, onChange, label}: {value: XyloNetSwapToken; onChange: (value: XyloNetSwapToken) => void; label: string}) {
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState<{top: number; left: number} | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const MENU_WIDTH = 224; // w-56
+  const MENU_WIDTH = 224;
 
   function place() {
     const rect = buttonRef.current?.getBoundingClientRect();
     if (!rect) return;
     const left = Math.min(Math.max(8, rect.right - MENU_WIDTH), window.innerWidth - MENU_WIDTH - 8);
     setCoords({top: rect.bottom + 8, left});
-  }
-
-  function toggle() {
-    if (!open) place();
-    setOpen((current) => !current);
   }
 
   useEffect(() => {
@@ -501,16 +505,22 @@ function TokenPicker({value, onChange}: {value: XyloNetSwapToken; onChange: (val
       if (buttonRef.current?.contains(target) || menuRef.current?.contains(target)) return;
       setOpen(false);
     }
-    function onReflow() {
-      setOpen(false);
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        buttonRef.current?.focus();
+      }
     }
+    const close = () => setOpen(false);
     document.addEventListener("mousedown", onDown);
-    window.addEventListener("scroll", onReflow, true);
-    window.addEventListener("resize", onReflow);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
     return () => {
       document.removeEventListener("mousedown", onDown);
-      window.removeEventListener("scroll", onReflow, true);
-      window.removeEventListener("resize", onReflow);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
     };
   }, [open]);
 
@@ -519,153 +529,58 @@ function TokenPicker({value, onChange}: {value: XyloNetSwapToken; onChange: (val
       <button
         ref={buttonRef}
         type="button"
-        onClick={toggle}
-        className="flex items-center gap-2 rounded-xl border border-white/[0.12] bg-white/[0.06] py-1.5 pl-1.5 pr-2.5 transition hover:border-plasma/40 hover:bg-white/[0.1]"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={`${label} token: ${value}`}
+        onClick={() => {
+          if (!open) place();
+          setOpen((current) => !current);
+        }}
+        className="flex h-11 items-center gap-2 rounded-full bg-raised pl-1.5 pr-3 shadow-[inset_0_0_0_1px_rgb(var(--c-line)/0.12)] transition-colors hover:bg-[rgb(var(--c-select))]"
       >
-        <TokenBadge token={value} size={26} />
-        <span className="font-bold text-white">{value}</span>
-        <ChevronDown size={15} className={`text-slate-400 transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
+        <TokenBadge token={value} size={28} />
+        <span className="text-[15px] font-medium text-fg">{value}</span>
+        <ChevronDown size={15} aria-hidden="true" className={`text-muted transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && coords
         ? createPortal(
-            <div
-              ref={menuRef}
-              style={{top: coords.top, left: coords.left, width: MENU_WIDTH}}
-              className="fixed z-[80] overflow-hidden rounded-xl border border-white/[0.12] bg-menu p-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.5)] backdrop-blur-2xl"
-            >
-              {tokens.map((token) => {
-                const active = token === value;
-                return (
-                  <button
-                    key={token}
-                    type="button"
-                    onClick={() => {
-                      onChange(token);
-                      setOpen(false);
-                    }}
-                    className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition ${active ? "bg-plasma/15" : "hover:bg-white/[0.05]"}`}
-                  >
-                    <TokenBadge token={token} size={30} />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold text-white">{token}</p>
-                      <p className="truncate text-xs text-slate-500">{TOKEN_META[token].name}</p>
-                    </div>
-                    {active ? <Check size={15} className="text-mint" /> : null}
-                  </button>
-                );
-              })}
-            </div>,
-            document.body
-          )
+          <div
+            ref={menuRef}
+            role="listbox"
+            aria-label={`${label} token`}
+            style={{top: coords.top, left: coords.left, width: MENU_WIDTH}}
+            className="fixed z-[80] rounded-[14px] bg-menu p-1.5 shadow-[0_24px_60px_rgb(0_0_0/0.35),inset_0_0_0_1px_rgb(var(--c-line)/0.12)]"
+          >
+            {tokens.map((token) => {
+              const active = token === value;
+              return (
+                <button
+                  key={token}
+                  type="button"
+                  role="option"
+                  aria-selected={active}
+                  onClick={() => {
+                    onChange(token);
+                    setOpen(false);
+                    buttonRef.current?.focus();
+                  }}
+                  className={`flex w-full items-center gap-3 rounded-[10px] px-2.5 py-2 text-left ${active ? "bg-[rgb(var(--c-violet)/0.16)]" : "hover:bg-[rgb(var(--c-line)/0.06)]"}`}
+                >
+                  <TokenBadge token={token} size={30} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[14px] font-medium text-fg">{token}</span>
+                    <span className="block truncate text-[13px] text-muted">{TOKEN_META[token].name}</span>
+                  </span>
+                  {active ? <Check size={15} aria-hidden="true" className="text-mint" /> : null}
+                </button>
+              );
+            })}
+          </div>,
+          document.body
+        )
         : null}
     </div>
   );
-}
-
-function SwapBox(props: {
-  label: string;
-  amount: string;
-  token: XyloNetSwapToken;
-  onAmountChange: (value: string) => void;
-  onTokenChange: (value: XyloNetSwapToken) => void;
-  balance?: string | null;
-  balanceLoading?: boolean;
-  onHalf?: () => void;
-  onMax?: () => void;
-  readOnly?: boolean;
-  loading?: boolean;
-  placeholder?: string;
-}) {
-  return (
-    <label className="grid gap-2.5 text-sm font-semibold text-slate-300">
-      <span className="flex flex-wrap items-center justify-between gap-2">
-        <span>{props.label}</span>
-        {props.balance !== undefined ? (
-          <span className="flex items-center gap-2 text-xs font-medium text-slate-400">
-            Balance: <b className="text-white">{props.balanceLoading ? "..." : props.balance ?? "0"} {props.token}</b>
-            {!props.readOnly ? (
-              <>
-                <button type="button" className="rounded-md border border-white/[0.08] px-2 py-1 text-[11px] text-slate-300 transition hover:border-white/[0.18] hover:text-white" onClick={props.onHalf}>50%</button>
-                <button type="button" className="rounded-md border border-mint/25 bg-mint/10 px-2 py-1 text-[11px] text-mint transition hover:border-mint/45" onClick={props.onMax}>Max</button>
-              </>
-            ) : null}
-          </span>
-        ) : null}
-      </span>
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-white/[0.12] bg-gradient-to-br from-slate-950/90 to-slate-950/70 p-4 shadow-inner backdrop-blur-sm">
-        <div className="min-w-0">
-          {props.readOnly && props.loading ? (
-            <div className="shimmer h-9 w-32 rounded-lg" />
-          ) : (
-            <input
-              className="min-h-9 w-full min-w-0 bg-transparent text-2xl font-bold text-white outline-none placeholder:text-slate-600 sm:text-3xl"
-              value={props.amount}
-              onChange={(event) => props.onAmountChange(event.target.value)}
-              inputMode="decimal"
-              readOnly={props.readOnly}
-              placeholder={props.placeholder}
-            />
-          )}
-        </div>
-        <TokenPicker value={props.token} onChange={props.onTokenChange} />
-      </div>
-    </label>
-  );
-}
-
-function RouteStatus({status}: {status: RoutePreview["status"]}) {
-  const labels = {
-    best: "Best",
-    available: "Live",
-    quoteOnly: "Quote only",
-    unavailable: "No route",
-    error: "Error",
-    idle: "Idle"
-  };
-  const colors = {
-    best: "border-mint/35 bg-gradient-to-br from-mint/15 to-mint/10 text-mint shadow-[0_0_16px_rgba(110,231,183,0.2)]",
-    available: "border-cyan/35 bg-gradient-to-br from-cyan/15 to-cyan/10 text-cyan shadow-[0_0_16px_rgba(125,211,252,0.2)]",
-    quoteOnly: "border-amber-300/35 bg-gradient-to-br from-amber-300/15 to-amber-300/10 text-amber-200 shadow-[0_0_16px_rgba(252,211,77,0.14)]",
-    unavailable: "border-white/[0.1] bg-gradient-to-br from-white/[0.06] to-white/[0.03] text-slate-400",
-    error: "border-magenta/35 bg-gradient-to-br from-magenta/15 to-magenta/10 text-magenta shadow-[0_0_16px_rgba(236,72,153,0.2)]",
-    idle: "border-white/[0.1] bg-white/[0.04] text-slate-500"
-  };
-  return <span className={`rounded-full border px-4 py-1.5 text-xs font-bold ${colors[status]}`}>{labels[status]}</span>;
-}
-
-function defaultRoutes(): RoutePreview[] {
-  return [
-    {venue: "XyloNet", status: "idle", message: "Enter an amount to compare live quotes for USDC, EURC, and USYC pools."},
-    {venue: "Synthra", status: "idle", message: "Enter an amount to compare live quotes for USDC and EURC pools."}
-  ];
-}
-
-function routePreviewFor(
-  venue: "XyloNet" | "Synthra",
-  liveQuotes: AggregatorQuote[],
-  result: PromiseSettledResult<AggregatorQuote>
-): RoutePreview {
-  if (result.status === "fulfilled") {
-    const isBest = liveQuotes[0]?.venue === venue;
-    const quote = result.value;
-    const detail = quote.venue === "XyloNet"
-      ? `Live route through ${shortAddress(quote.pool)}`
-      : `SDK route through ${quote.feeTier / 10_000}% fee tier`;
-    return {
-      venue,
-      status: isBest ? "best" : "available",
-      output: quote.amountOut,
-      message: isBest ? `Best ${detail.toLowerCase()}` : detail
-    };
-  }
-  return {venue, status: "unavailable", message: "No live route for this pair."};
-}
-
-function swapButtonLabel(step: "idle" | "approve" | "swap" | "confirmed") {
-  if (step === "approve") return "Waiting for approval...";
-  if (step === "swap") return "Waiting for swap...";
-  if (step === "confirmed") return "Submitted";
-  return "Swapping...";
 }
 
 function trimTokenAmount(value: string) {

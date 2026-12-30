@@ -1,8 +1,10 @@
 import {useEffect, useState} from "react";
 import toast from "react-hot-toast";
 import {useAccount, useSignMessage} from "wagmi";
-import {BarChart3, Bot, Copy, Download, ExternalLink, Landmark, Loader2, ReceiptText, ShieldCheck, WalletCards} from "lucide-react";
+import {Copy, Download, ExternalLink, Loader2} from "lucide-react";
 import {PageHeader} from "@/components/PageHeader";
+import {CopyButton} from "@/components/AgentWallet";
+import {ErrorBanner, Facts, Skeleton} from "@/components/ui";
 import {apiGet, apiPost, apiUrlFor} from "@/lib/api";
 import {arcTestnet, shortAddress} from "@/lib/arc";
 import {userFacingPaymentError} from "@/lib/user-errors";
@@ -126,212 +128,180 @@ export default function RevenuePage() {
     }
   }
 
-  if (loading && !dashboard) {
-    return (
-      <div className="space-y-5">
-        <PageHeader
-          kicker="Treasury"
-          title="Revenue dashboard"
-          description="Track collected treasury fees separately from gross marketplace volume and booked plan activity."
-        />
-        <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {[0, 1, 2, 3, 4, 5].map((item) => (
-            <div key={item} className="panel space-y-4">
-              <div className="shimmer h-10 w-10 rounded-lg" />
-              <div className="shimmer h-3 w-24 rounded" />
-              <div className="shimmer h-7 w-28 rounded" />
-              <div className="shimmer h-3 w-32 rounded" />
-            </div>
-          ))}
-        </section>
-        <section className="grid gap-5 xl:grid-cols-[0.9fr_1.1fr]">
-          <div className="panel space-y-3">
-            <div className="shimmer h-40 w-full rounded-xl" />
-            <div className="shimmer h-24 w-full rounded-xl" />
-          </div>
-          <div className="panel space-y-3">
-            <div className="shimmer h-6 w-32 rounded" />
-            {[0, 1, 2].map((item) => (
-              <div key={item} className="shimmer h-14 w-full rounded-xl" />
-            ))}
-          </div>
-        </section>
-      </div>
-    );
-  }
+  const fees = [
+    {label: "Agent payments", value: usd(summary?.marketplaceFeesUsdc), note: `${summary?.settledPayments ?? 0} settled`},
+    {label: "Escrow", value: usd(summary?.escrowFeesUsdc), note: "released agreements"},
+    {label: "SDK settlement", value: usd(summary?.sdkSettlementFeesUsdc), note: summary?.sdkSettlementGrossUsdc ? `${usd(summary.sdkSettlementGrossUsdc)} processed` : "payments settled through the SDK"},
+    {label: "Swap", value: usd(summary?.swapFeesUsdc), note: "routes with a collected fee"},
+    {label: "Listings", value: usd(summary?.listingFeesUsdc), note: "verified and featured builders"},
+    {label: "Developer analytics plans", value: usd(summary?.developerAnalyticsRevenueUsdc), note: "monthly"},
+    {label: "Premium automation plans", value: usd(summary?.premiumAutomationRevenueUsdc), note: "monthly"},
+    {label: "Enterprise plans", value: usd(summary?.enterprisePolicyRevenueUsdc), note: "policy and compliance exports"}
+  ];
+  const receipts = dashboard?.feeReceipts ?? [];
 
   return (
-    <div className="space-y-5">
+    <div>
       <PageHeader
-        kicker="Treasury"
-        title="Revenue dashboard"
-        description="Track collected treasury fees separately from gross marketplace volume and booked plan activity."
+        title="Fees and treasury"
+        description="Fees Nexora has collected, kept apart from the payment volume that produced them."
         action={
-          <div className="flex flex-wrap gap-2">
-            <ExportButton label="Revenue CSV" busy={exporting === "revenue"} onClick={() => void exportCsv("revenue")} />
+          <>
+            <ExportButton label="Fees CSV" busy={exporting === "revenue"} onClick={() => void exportCsv("revenue")} />
             <ExportButton label="Receipts CSV" busy={exporting === "receipts"} onClick={() => void exportCsv("receipts")} />
-            <ExportButton label="Indexer CSV" busy={exporting === "indexer"} onClick={() => void exportCsv("indexer")} />
-          </div>
+            <ExportButton label="Onchain events CSV" busy={exporting === "indexer"} onClick={() => void exportCsv("indexer")} />
+          </>
         }
       />
 
       {error ? (
-        <div className="flex items-center justify-between gap-3 rounded-md border border-magenta/30 bg-magenta/10 p-3 text-sm text-magenta">
-          <span>{error}</span>
-          <button type="button" className="secondary-button min-h-8 px-3 py-1 text-xs" onClick={() => window.location.reload()}>Retry</button>
-        </div>
+        <ErrorBanner className="mt-6" title="Fees didn't load." text="Collected fees are still in the treasury. Try again in a moment." onRetry={() => window.location.reload()} />
       ) : null}
 
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <RevenueMetric icon={<Landmark size={18} />} label="Treasury fees" value={usd(summary?.totalPlatformRevenueUsdc)} detail="collected fee revenue" />
-        <RevenueMetric icon={<WalletCards size={18} />} label="Treasury balance" value={dashboard?.treasuryBalance?.available ? usd(dashboard.treasuryBalance.balanceUsdc) : "Unavailable"} detail="on-chain USDC balance" />
-        <RevenueMetric icon={<ReceiptText size={18} />} label="Marketplace fees" value={usd(summary?.marketplaceFeesUsdc)} detail={`${summary?.settledPayments ?? 0} settled payments`} />
-        <RevenueMetric icon={<ShieldCheck size={18} />} label="Escrow fees" value={usd(summary?.escrowFeesUsdc)} detail="released work agreements" />
-        <RevenueMetric icon={<ReceiptText size={18} />} label="SDK settlement fees" value={usd(summary?.sdkSettlementFeesUsdc)} detail={`${usd(summary?.sdkSettlementGrossUsdc)} gross processed`} />
-        <RevenueMetric icon={<BarChart3 size={18} />} label="Swap fees" value={usd(summary?.swapFeesUsdc)} detail="only routes with collected fee evidence" />
-        <RevenueMetric icon={<Landmark size={18} />} label="Listing fees" value={usd(summary?.listingFeesUsdc)} detail="verified builder and featured listing revenue" />
-        <RevenueMetric icon={<BarChart3 size={18} />} label="Analytics plans" value={usd(summary?.developerAnalyticsRevenueUsdc)} detail="monthly developer analytics" />
-        <RevenueMetric icon={<Bot size={18} />} label="Automation plans" value={usd(summary?.premiumAutomationRevenueUsdc)} detail="monthly premium agents" />
-        <RevenueMetric icon={<ShieldCheck size={18} />} label="Enterprise plans" value={usd(summary?.enterprisePolicyRevenueUsdc)} detail="policy and compliance exports" />
-        <RevenueMetric icon={<ReceiptText size={18} />} label="Exports used" value={summary?.receiptExportUsageCount ?? 0} detail="receipt/reconciliation API calls" />
-      </section>
+      <dl className="mt-6 flex flex-wrap gap-x-14 gap-y-5">
+        {[
+          {label: "Fees collected", value: usd(summary?.totalPlatformRevenueUsdc)},
+          {label: "Treasury balance", value: dashboard?.treasuryBalance?.available ? usd(dashboard.treasuryBalance.balanceUsdc) : "Unavailable"},
+          {label: "Payment volume", value: usd(summary?.marketplaceGrossUsdc)},
+          {label: "Receipt exports", value: String(summary?.receiptExportUsageCount ?? 0)}
+        ].map((figure) => (
+          <div key={figure.label}>
+            <dt className="text-[13px] text-muted">{figure.label}</dt>
+            <dd className="mt-0.5 text-[28px] font-medium leading-tight tracking-[-0.04em] text-fg">
+              {loading && !dashboard ? <Skeleton className="h-8 w-24" /> : figure.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
 
-      <section className="grid gap-5 xl:grid-cols-[0.9fr_1.1fr]">
-        <div className="panel">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <div>
-              <p className="text-sm text-slate-400">Treasury verification</p>
-              <h2 className="text-xl font-semibold text-white">Fee destination</h2>
-            </div>
-            <span className="status-pill">USDC</span>
-          </div>
-          <div className="surface p-4">
-            <p className="text-sm text-slate-400">Configured treasury</p>
-            <p className="mt-2 break-all font-mono text-base text-white">{dashboard?.treasury || "Treasury address not configured"}</p>
-            <p className="mt-3 text-xs leading-5 text-slate-500">
-              {summary?.analyticsSource === "indexed"
-                ? `Using ${summary.indexedEvents ?? 0} indexed Arc events for contract activity. The treasury balance remains the source of truth for USDC actually received.`
-                : "Using local app records until the Arc indexer syncs contract activity. The treasury balance remains the source of truth for USDC actually received."}
-            </p>
-          </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <div className="surface px-4 py-3">
-              <p className="text-xs text-slate-500">Marketplace volume</p>
-              <p className="mt-2 text-lg font-semibold text-white">{usd(summary?.marketplaceGrossUsdc)}</p>
-            </div>
-            <div className="surface px-4 py-3">
-              <p className="text-xs text-slate-500">Facilitator volume</p>
-              <p className="mt-2 text-lg font-semibold text-white">{usd(summary?.facilitatorVolumeUsdc)}</p>
-            </div>
-            <div className="surface px-4 py-3">
-              <p className="text-xs text-slate-500">Save/Earn deposits</p>
-              <p className="mt-2 text-lg font-semibold text-white">{usd(summary?.saveEarnDepositVolumeUsdc)}</p>
-            </div>
-            <div className="surface px-4 py-3">
-              <p className="text-xs text-slate-500">Save/Earn withdrawals</p>
-              <p className="mt-2 text-lg font-semibold text-white">{usd(summary?.saveEarnWithdrawalVolumeUsdc)}</p>
-            </div>
-          </div>
-          <div className="mt-4 grid gap-3">
-            {(dashboard?.bySource ?? []).map((source) => (
-              <div key={source.source} className="surface flex items-center justify-between gap-3 px-4 py-3 text-sm">
-                <span className="text-slate-300">{source.source}</span>
-                <span className="text-right text-white">
-                  {usd(source.kind === "volume" ? source.amountUsdc : source.revenueUsdc)}
-                  <span className="text-slate-500"> · {source.kind === "volume" ? "volume" : "fees"} · {source.count}</span>
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="panel">
-          <div className="mb-4">
-            <p className="text-sm text-slate-400">Latest receipts</p>
-            <h2 className="text-xl font-semibold text-white">Fee proof</h2>
-          </div>
-          {/* Desktop table */}
-          <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[680px] text-left text-sm [&_td]:px-3 [&_th]:px-3">
-              <caption className="sr-only">Fee receipts</caption>
-              <thead className="border-b border-white/[0.08] text-[13px] text-slate-400">
-                <tr>
-                  <th scope="col" className="py-3 font-medium">Source</th>
-                  <th scope="col" className="text-right font-medium">Gross</th>
-                  <th scope="col" className="text-right font-medium">Fee</th>
-                  <th scope="col" className="text-right font-medium">Net</th>
-                  <th scope="col" className="font-medium">Tx</th>
-                  <th scope="col" className="font-medium">Receipt</th>
+      <div className="mt-10 flex flex-wrap items-start gap-x-12 gap-y-10">
+        <section aria-labelledby="fees-title" className="min-w-0 flex-[999_1_480px]">
+          <h2 id="fees-title" className="text-[20px] font-semibold tracking-[-0.02em] text-fg">Where fees come from</h2>
+          <table className="data-table mt-2 w-full table-fixed">
+            <caption className="sr-only">Fees by source</caption>
+            <thead>
+              <tr>
+                <th scope="col">Source</th>
+                <th scope="col" className="hidden sm:table-cell">Detail</th>
+                <th scope="col" className="w-[110px] !text-right">Fees</th>
+              </tr>
+            </thead>
+            <tbody>
+              {fees.map((fee) => (
+                <tr key={fee.label}>
+                  <td className="text-fg">{fee.label}</td>
+                  <td className="hidden text-muted sm:table-cell">{fee.note}</td>
+                  <td className="text-right tabular-nums text-fg">{loading && !dashboard ? <Skeleton className="ml-auto h-4 w-14" /> : fee.value}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {(dashboard?.feeReceipts ?? []).map((receipt) => (
-                  <tr key={receipt.id} className="border-b border-white/[0.07] transition-colors hover:bg-white/[0.025]">
-                    <td className="py-4">
-                      <p className="font-medium text-white">{receipt.label}</p>
-                      <p className="mt-1 text-xs text-slate-500">{receipt.source}</p>
-                    </td>
-                    <td className="text-right font-mono tabular-nums text-slate-200">{usd(receipt.grossUsdc)}</td>
-                    <td className="text-right font-mono tabular-nums text-mint">{usd(receipt.feeUsdc)}</td>
-                    <td className="text-right font-mono tabular-nums text-slate-200">{usd(receipt.netUsdc)}</td>
-                    <td>
-                      {receipt.txHash ? (
-                        <a className="inline-flex items-center gap-1 text-sky hover:text-white" href={`${arcTestnet.explorerUrl}/tx/${receipt.txHash}`} target="_blank" rel="noreferrer">
-                          {shortAddress(receipt.txHash)}
-                          <ExternalLink size={13} />
-                        </a>
-                      ) : (
-                        <span className="text-slate-500">recorded</span>
-                      )}
-                    </td>
-                    <td><ReceiptActions receiptId={receipt.id} /></td>
+              ))}
+            </tbody>
+          </table>
+
+          {(dashboard?.bySource ?? []).length > 0 ? (
+            <>
+              <h3 className="mt-8 text-[16px] font-semibold text-fg">Recorded by source</h3>
+              <table className="data-table mt-2 w-full table-fixed">
+                <caption className="sr-only">Recorded fees and volume by source</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Source</th>
+                    <th scope="col" className="w-[90px]">Kind</th>
+                    <th scope="col" className="hidden w-[80px] !text-right sm:table-cell">Count</th>
+                    <th scope="col" className="w-[110px] !text-right">Amount</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Mobile cards */}
-          <div className="grid gap-3 md:hidden">
-            {(dashboard?.feeReceipts ?? []).map((receipt) => (
-              <div key={receipt.id} className="surface p-4 text-sm">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-medium text-white">{receipt.label}</p>
-                    <p className="mt-1 text-xs text-slate-500">{receipt.source}</p>
-                  </div>
-                  <ReceiptActions receiptId={receipt.id} />
-                </div>
-                <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                  <div>
-                    <p className="text-xs text-slate-500">Gross</p>
-                    <p className="mt-1 font-semibold text-white">{usd(receipt.grossUsdc)}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-slate-500">Fee</p>
-                    <p className="mt-1 font-semibold text-mint">{usd(receipt.feeUsdc)}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-slate-500">Net</p>
-                    <p className="mt-1 font-semibold text-white">{usd(receipt.netUsdc)}</p>
-                  </div>
-                </div>
-                {receipt.txHash ? (
-                  <a className="mt-3 inline-flex items-center gap-1 text-sky hover:text-white" href={`${arcTestnet.explorerUrl}/tx/${receipt.txHash}`} target="_blank" rel="noreferrer">
-                    {shortAddress(receipt.txHash)}
-                    <ExternalLink size={13} />
-                  </a>
-                ) : (
-                  <p className="mt-3 text-xs text-slate-500">recorded</p>
-                )}
-              </div>
-            ))}
-          </div>
-
-          {dashboard && (dashboard.feeReceipts ?? []).length === 0 ? (
-            <p className="py-5 text-sm text-slate-400">No fee receipts yet. Marketplace settlements and released escrows will appear here.</p>
+                </thead>
+                <tbody>
+                  {(dashboard?.bySource ?? []).map((source) => (
+                    <tr key={source.source}>
+                      <td className="truncate text-fg">{source.source}</td>
+                      <td className="text-muted">{source.kind === "volume" ? "Volume" : source.kind === "usage" ? "Usage" : "Fees"}</td>
+                      <td className="hidden text-right tabular-nums text-muted sm:table-cell">{source.count}</td>
+                      <td className="text-right tabular-nums text-fg">{usd(source.kind === "volume" ? source.amountUsdc : source.revenueUsdc)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
           ) : null}
-        </div>
+        </section>
+
+        <aside className="min-w-0 flex-[1_1_300px] space-y-5 lg:max-w-[380px]">
+          <section aria-labelledby="treasury-title" className="panel">
+            <h2 id="treasury-title" className="text-[18px] font-semibold text-fg">Treasury</h2>
+            {dashboard?.treasury ? (
+              <p className="mt-2 flex items-center gap-2 font-mono text-[13px] text-soft">
+                <span className="break-all">{dashboard.treasury}</span>
+                <CopyButton value={dashboard.treasury} label="treasury address" />
+              </p>
+            ) : (
+              <p className="mt-2 text-[14px] text-muted">No treasury address is set for this network.</p>
+            )}
+            <p className="mt-3 text-[13px] leading-5 text-faint">
+              {summary?.analyticsSource === "indexed"
+                ? `Counted from ${summary.indexedEvents ?? 0} indexed ${arcTestnet.name} events. The treasury balance is the final word on USDC received.`
+                : "Counted from Nexora's own records until the onchain indexer catches up. The treasury balance is the final word on USDC received."}
+            </p>
+          </section>
+
+          <section aria-labelledby="volume-title" className="panel">
+            <h2 id="volume-title" className="text-[18px] font-semibold text-fg">Volume, not fees</h2>
+            <Facts
+              className="mt-2"
+              items={[
+                {label: "Agent payments", value: usd(summary?.marketplaceGrossUsdc)},
+                {label: "Facilitator", value: usd(summary?.facilitatorVolumeUsdc)},
+                {label: "Earn deposits", value: usd(summary?.saveEarnDepositVolumeUsdc)},
+                {label: "Earn withdrawals", value: usd(summary?.saveEarnWithdrawalVolumeUsdc)}
+              ]}
+            />
+          </section>
+        </aside>
+      </div>
+
+      <section aria-labelledby="receipts-title" className="mt-12">
+        <h2 id="receipts-title" className="text-[20px] font-semibold tracking-[-0.02em] text-fg">Latest fee receipts</h2>
+        {loading && !dashboard ? (
+          <div className="mt-3 space-y-2" role="status" aria-label="Loading receipts">{[0, 1, 2].map((item) => <Skeleton key={item} className="h-12 w-full" />)}</div>
+        ) : receipts.length === 0 ? (
+          <p className="mt-2 text-[14px] text-muted">No fee receipts yet. Settled agent payments and released escrows appear here.</p>
+        ) : (
+          <table className="data-table mt-2 w-full table-fixed">
+            <caption className="sr-only">Fee receipts</caption>
+            <thead>
+              <tr>
+                <th scope="col">Source</th>
+                <th scope="col" className="hidden w-[110px] !text-right md:table-cell">Gross</th>
+                <th scope="col" className="w-[100px] !text-right">Fee</th>
+                <th scope="col" className="hidden w-[110px] !text-right md:table-cell">Net</th>
+                <th scope="col" className="hidden w-[140px] sm:table-cell">Transaction</th>
+                <th scope="col" className="w-[90px]"><span className="sr-only">Receipt</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {receipts.map((receipt) => (
+                <tr key={receipt.id}>
+                  <td>
+                    <span className="block truncate text-fg">{receipt.label}</span>
+                    <span className="block truncate text-[13px] text-muted">{receipt.source}</span>
+                  </td>
+                  <td className="hidden text-right tabular-nums text-soft md:table-cell">{usd(receipt.grossUsdc)}</td>
+                  <td className="text-right tabular-nums text-fg">{usd(receipt.feeUsdc)}</td>
+                  <td className="hidden text-right tabular-nums text-soft md:table-cell">{usd(receipt.netUsdc)}</td>
+                  <td className="hidden sm:table-cell">
+                    {receipt.txHash ? (
+                      <a className="text-link inline-flex items-center gap-1 font-mono text-[13px]" href={`${arcTestnet.explorerUrl}/tx/${receipt.txHash}`} target="_blank" rel="noreferrer">
+                        {shortAddress(receipt.txHash)}<ExternalLink size={12} aria-hidden="true" />
+                      </a>
+                    ) : (
+                      <span className="text-faint">Recorded</span>
+                    )}
+                  </td>
+                  <td><ReceiptActions receiptId={receipt.id} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </section>
     </div>
   );
@@ -345,34 +315,19 @@ function ReceiptActions({receiptId}: {receiptId: string}) {
   }
 
   return (
-    <span className="inline-flex items-center gap-2">
-      <button type="button" className="secondary-button min-h-9 px-2.5 py-1.5 text-xs" onClick={() => void copy()} aria-label="Copy receipt link">
-        <Copy size={13} />
+    <span className="flex items-center justify-end gap-3 text-faint">
+      <button type="button" className="transition hover:text-fg" onClick={() => void copy()} aria-label="Copy receipt link">
+        <Copy size={15} aria-hidden="true" />
       </button>
-      <a className="secondary-button min-h-9 px-2.5 py-1.5 text-xs" href={href} aria-label="Open receipt">
-        <ExternalLink size={13} />
-      </a>
+      <a className="text-link text-[14px]" href={href}>Open</a>
     </span>
-  );
-}
-
-function RevenueMetric({icon, label, value, detail}: {icon: React.ReactNode; label: string; value: string | number; detail: string}) {
-  return (
-    <div className="panel">
-      <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-orchid">
-        {icon}
-      </div>
-      <p className="text-sm text-slate-400">{label}</p>
-      <p className="mt-2 text-2xl font-semibold text-white">{value}</p>
-      <p className="mt-1 text-xs text-slate-500">{detail}</p>
-    </div>
   );
 }
 
 function ExportButton({label, busy, onClick}: {label: string; busy: boolean; onClick: () => void}) {
   return (
-    <button type="button" className="secondary-button min-h-10 px-3 py-2 text-sm" onClick={onClick} disabled={busy}>
-      {busy ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
+    <button type="button" className="secondary-button min-h-10" onClick={onClick} disabled={busy} aria-busy={busy || undefined}>
+      {busy ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <Download size={15} aria-hidden="true" />}
       {label}
     </button>
   );

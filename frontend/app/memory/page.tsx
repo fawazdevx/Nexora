@@ -73,7 +73,7 @@ export default function AgentMemoryPage() {
       <PageHeader
         kicker="Agent financial memory"
         title="Onchain context for agent spend"
-        description="Review structured x402 memos, budget buckets, purchase intent, and policy outcomes for your agent wallets."
+        description="What your agents bought, grouped by service, budget and purpose, from the note attached to each payment."
       />
 
       <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">

@@ -18,6 +18,15 @@ export function managedAgents(snapshot: AppSnapshot | undefined, operator?: stri
   );
 }
 
+/** Every wallet the operator controls through Nexora, including external wallets with a policy. */
+export function operatorWallets(snapshot: AppSnapshot | undefined, operator?: string) {
+  return (snapshot?.agents ?? []).filter((agent) => !operator || agent.operatorAddress.toLowerCase() === operator.toLowerCase());
+}
+
+export function isExternalWallet(agent: Pick<SnapshotAgent, "walletKind">) {
+  return agent.walletKind === "external_eoa";
+}
+
 export function agentHasWallet(agent: SnapshotAgent) {
   return Boolean(agent.address) || Boolean(agent.chainWallets?.some((wallet) => Boolean(wallet.address)));
 }

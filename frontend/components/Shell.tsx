@@ -5,6 +5,7 @@ import {currentPath, navigateTo, NAVIGATE_EVENT, readNavigationPath} from "@/lib
 import {WalletConnect} from "@/components/WalletConnect";
 import {Footer} from "@/components/Footer";
 import {NotificationsButton} from "@/components/Notifications";
+import {ThemeToggle} from "@/components/ThemeToggle";
 import {AccountMenu, HeaderNav, MobileNav} from "@/components/HeaderNav";
 import {CommandPalette} from "@/components/CommandPalette";
 import {useAppSnapshot} from "@/hooks/useAppSnapshot";
@@ -78,6 +79,7 @@ export function Shell({children}: {children: React.ReactNode}) {
               <Search size={16} aria-hidden="true" />
             </button>
             <NotificationsButton items={snapshot.data?.notifications ?? []} />
+            <ThemeToggle className="hidden lg:flex" />
             <AccountMenu pathname={pathname} />
             <WalletConnect />
             <MobileNav pathname={pathname} />
