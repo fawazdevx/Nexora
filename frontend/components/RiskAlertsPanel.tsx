@@ -142,7 +142,7 @@ function RiskAlertCard({
       return;
     }
     if (alert.actionHref) navigateTo(alert.actionHref);
-    else navigateTo("/settings/policies");
+    else navigateTo("/agents");
   }
 
   return (

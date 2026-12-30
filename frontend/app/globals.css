@@ -27,6 +27,18 @@
   --c-cyan: 125 211 252;
   --c-line: 205 192 255;
   --c-line-solid: 50 42 78;
+  --c-white: 255 255 255;
+  --c-slate-50: 250 249 253;
+  --c-slate-100: 244 242 251;
+  --c-slate-200: 228 224 242;
+  --c-slate-300: 214 208 234;
+  --c-slate-400: 174 166 200;
+  --c-slate-500: 149 141 176;
+  --c-slate-600: 110 103 136;
+  --c-slate-700: 65 58 90;
+  --c-slate-800: 42 35 64;
+  --c-slate-900: 26 21 48;
+  --c-slate-950: 16 12 30;
   --ground: rgb(var(--c-ground));
   --panel: rgb(var(--c-panel));
   --raised: rgb(var(--c-raised));
@@ -52,13 +64,13 @@ html.light {
   color-scheme: light;
   --c-ground: 246 244 252;
   --c-panel: 255 255 255;
-  --c-raised: 244 244 247;
+  --c-raised: 243 240 251;
   --c-menu: 255 255 255;
-  --c-select: 235 235 240;
-  --c-text: 22 22 26;
-  --c-soft: 58 58 66;
-  --c-muted: 90 90 101;
-  --c-faint: 104 104 115;
+  --c-select: 228 218 255;
+  --c-text: 22 16 40;
+  --c-soft: 56 48 84;
+  --c-muted: 88 80 116;
+  --c-faint: 100 92 128;
   --c-primary: 109 66 240;
   --c-primary-hover: 91 50 214;
   --c-on-primary: 255 255 255;
@@ -68,8 +80,21 @@ html.light {
   --c-amber: 138 87 0;
   --c-red: 192 39 74;
   --c-cyan: 3 105 161;
-  --c-line: 20 20 32;
-  --c-line-solid: 220 220 227;
+  --c-line: 52 34 110;
+  --c-line-solid: 222 216 238;
+  /* "white" and the grey scale invert so older pages stay readable. */
+  --c-white: 24 18 44;
+  --c-slate-50: 20 15 38;
+  --c-slate-100: 28 22 50;
+  --c-slate-200: 40 33 66;
+  --c-slate-300: 58 50 88;
+  --c-slate-400: 88 80 116;
+  --c-slate-500: 104 96 132;
+  --c-slate-600: 150 143 176;
+  --c-slate-700: 204 198 224;
+  --c-slate-800: 226 222 240;
+  --c-slate-900: 238 235 248;
+  --c-slate-950: 246 244 252;
   --tick: #dcdce3;
   --seal: #e9e3ff;
   --on-green: #ffffff;
@@ -513,4 +538,9 @@ option {
 
 @media (prefers-reduced-motion: reduce) {
   .gate-spin, .gate-approve, .gate-receipt, .hero-line { animation: none; }
+}
+
+/* Light mode: the lavender wordmark is darkened to keep its contrast on white. */
+html.light .brand-wordmark {
+  filter: brightness(0.5) saturate(1.6);
 }

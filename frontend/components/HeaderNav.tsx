@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState} from "react";
+import {ThemeToggle} from "@/components/ThemeToggle";
 import {createPortal} from "react-dom";
 import {ChevronDown, Menu, Settings, X} from "lucide-react";
 import {homeItem, isNavActive, navGroups, primaryNav, type NavGroup, type NavLeaf} from "@/lib/data";
@@ -173,8 +174,9 @@ export function MobileNav({pathname}: {pathname: string}) {
       {open
         ? createPortal(
           <div role="dialog" aria-modal="true" aria-label="Menu" className="fixed inset-0 z-[70] overflow-y-auto bg-ground lg:hidden">
-            <div className="flex items-center justify-between px-4 py-3">
+            <div className="flex items-center px-4 py-3">
               <span className="text-[17px] font-semibold tracking-[-0.02em] text-fg">Menu</span>
+              <ThemeToggle className="ml-auto mr-2" />
               <button type="button" onClick={() => setOpen(false)} aria-label="Close menu" className="secondary-button min-h-11 w-11 px-0">
                 <X size={18} aria-hidden="true" />
               </button>
@@ -192,7 +194,7 @@ export function MobileNav({pathname}: {pathname: string}) {
                             href={item.href}
                             aria-current={on ? "page" : undefined}
                             onClick={(event) => go(event, item.href, () => setOpen(false))}
-                            className={`-mx-3 flex min-h-11 items-center rounded-[10px] px-3 text-[16px] ${on ? "bg-[rgb(var(--c-line)/0.08)] font-medium text-fg" : "text-soft"}`}
+                            className={`-mx-3 flex min-h-11 items-center rounded-[10px] px-3 text-[16px] ${on ? "bg-[rgb(var(--c-violet)/0.16)] font-medium text-fg" : "text-soft"}`}
                           >
                             {item.label}
                           </a>

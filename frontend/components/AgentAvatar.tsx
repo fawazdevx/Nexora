@@ -32,7 +32,7 @@ export function AgentAvatar({seed, label, size = 44}: AgentAvatarProps) {
   const hueB = (hueA + 48 + (hash % 60)) % 360;
   return (
     <span
-      className="relative flex shrink-0 items-center justify-center rounded-xl font-bold text-white shadow-[0_0_18px_rgba(0,0,0,0.35)]"
+      className="relative flex shrink-0 items-center justify-center rounded-xl font-bold text-[#fff] shadow-[0_0_18px_rgba(0,0,0,0.35)]"
       style={{
         width: size,
         height: size,

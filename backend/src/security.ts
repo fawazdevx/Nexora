@@ -181,6 +181,12 @@ export function requiredChainId(value: unknown, label = "chainId") {
   return requiredPositiveInteger(value, label, MAX_EVM_CHAIN_ID);
 }
 
+export function optionalBoolean(value: unknown, label: string) {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "boolean") throw new Error(`${label} must be true or false`);
+  return value;
+}
+
 export function optionalChainId(value: unknown, label = "chainId") {
   if (value === undefined || value === null || value === "") return undefined;
   return requiredChainId(value, label);

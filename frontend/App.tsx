@@ -7,11 +7,11 @@ const HomePage = lazy(() => import("@/app/page"));
 const AgentsPage = lazy(() => import("@/app/agents/page"));
 const AgentPage = lazy(() => import("@/app/agents/agent/page"));
 const AutomationPage = lazy(() => import("@/app/automation/page"));
-const AgentMemoryPage = lazy(() => import("@/app/memory/page"));
 const EarnPage = lazy(() => import("@/app/earn/page"));
 const SwapPage = lazy(() => import("@/app/swap/page"));
 const ApiDocsPage = lazy(() => import("@/app/docs/api/page"));
 const BuildersPage = lazy(() => import("@/app/builders/page"));
+const StatsPage = lazy(() => import("@/app/stats/page"));
 const X402PlaygroundPage = lazy(() => import("@/app/x402/playground/page"));
 const DeveloperDashboardPage = lazy(() => import("@/app/developer/page"));
 const RevenuePage = lazy(() => import("@/app/revenue/page"));
@@ -23,13 +23,15 @@ const ReceiptPage = lazy(() => import("@/app/receipts/page"));
 const IdentityPage = lazy(() => import("@/app/identity/page"));
 const ReputationPage = lazy(() => import("@/app/reputation/page"));
 const NotificationsSettingsPage = lazy(() => import("@/app/settings/notifications/page"));
-const PoliciesPage = lazy(() => import("@/app/settings/policies/page"));
 const PerpsPage = lazy(() => import("@/app/perps/page"));
 const NotFoundPage = lazy(() => import("@/app/not-found/page"));
 const SettingsPage = lazy(() => import("@/app/settings/page"));
 
 /** Account pages moved into Settings tabs; old links land on the matching tab. */
 const legacyRedirects: Record<string, string> = {
+  // Policies moved onto each agent page; spend memory is a Payments view.
+  "/settings/policies": "/agents",
+  "/memory": "/payments?view=memory",
   "/settings/notifications": "/settings?tab=notifications",
   "/identity": "/settings?tab=identity",
   "/reputation": "/settings?tab=reputation",
@@ -43,10 +45,10 @@ const routes: Record<string, React.ComponentType> = {
   "/app": HomePage,
   "/agents": AgentsPage,
   "/automation": AutomationPage,
-  "/memory": AgentMemoryPage,
   "/earn": EarnPage,
   "/swap": SwapPage,
   "/builders": BuildersPage,
+  "/stats": StatsPage,
   "/docs/api": ApiDocsPage,
   "/x402/playground": X402PlaygroundPage,
   "/developer": DeveloperDashboardPage,
@@ -59,13 +61,27 @@ const routes: Record<string, React.ComponentType> = {
   "/reputation": ReputationPage,
   "/settings/notifications": NotificationsSettingsPage,
   "/settings": SettingsPage,
-  "/settings/policies": PoliciesPage,
   "/perps": PerpsPage,
   "/maintenance": MaintenancePage
 };
 
 export default function App() {
   const [pathname, setPathname] = useState(() => currentPath());
+
+  // Links with a #section land on it once the page (loaded on demand) has rendered.
+  useEffect(() => {
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (!id) return;
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      const target = document.getElementById(id);
+      if (target || ++tries > 30) {
+        window.clearInterval(timer);
+        target?.scrollIntoView({block: "start"});
+      }
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [pathname]);
 
   useEffect(() => {
     const handleLocation = (event: Event) => setPathname(readNavigationPath(event));
@@ -81,7 +97,7 @@ export default function App() {
     const moved = legacyRedirects[pathname];
     if (moved) {
       window.history.replaceState({}, "", moved + window.location.hash);
-      setPathname("/settings");
+      setPathname(moved.split(/[?#]/)[0]);
       return;
     }
     if (pathname === "/app") {

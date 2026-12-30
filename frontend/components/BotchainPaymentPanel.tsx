@@ -339,7 +339,7 @@ export function BotchainPaymentPanel() {
         <span>
           Nexora can enforce only payments routed through this guarded endpoint. Calling Meridian directly bypasses Nexora policy checks and receipts.
         </span>
-        <button type="button" className="secondary-button min-h-9 px-3 py-1.5 text-xs" onClick={() => navigateTo("/settings/policies")}>
+        <button type="button" className="secondary-button min-h-9 px-3 py-1.5 text-xs" onClick={() => navigateTo("/agents")}>
           <ShieldCheck size={14} /> Configure policy
         </button>
       </div>

@@ -1,4 +1,5 @@
 import {timingSafeEqual} from "node:crypto";
+import type {SwapRecord} from "./stats/platform.js";
 import {mkdir, readFile, writeFile} from "node:fs/promises";
 import {dirname, resolve} from "node:path";
 import {Pool, type PoolClient} from "pg";
@@ -730,6 +731,8 @@ export type StoreShape = {
   spendEnvelopeNonces: SpendEnvelopeNonceRecord[];
   extendedPerpsPolicies: ExtendedPerpsPolicyRecord[];
   extendedPerpsOrders: ExtendedPerpsOrderRecord[];
+  // Swaps made from the Swap page, verified onchain, for the public /stats totals.
+  swapRecords: SwapRecord[];
 };
 
 const CANONICAL_MARKETPLACE_ENDPOINTS = new Set<string>(
@@ -2156,7 +2159,8 @@ function emptyStore(): StoreShape {
     agentMandates: [],
     spendEnvelopeNonces: [],
     extendedPerpsPolicies: [],
-    extendedPerpsOrders: []
+    extendedPerpsOrders: [],
+    swapRecords: []
   };
 }
 
@@ -2181,6 +2185,7 @@ function normalizeStore(value: unknown): StoreShape {
   store.spendEnvelopeNonces = Array.isArray(store.spendEnvelopeNonces) ? store.spendEnvelopeNonces : [];
   store.extendedPerpsPolicies = Array.isArray(store.extendedPerpsPolicies) ? store.extendedPerpsPolicies : [];
   store.extendedPerpsOrders = Array.isArray(store.extendedPerpsOrders) ? store.extendedPerpsOrders : [];
+  store.swapRecords = Array.isArray(store.swapRecords) ? store.swapRecords : [];
   store.automationRecipes = Array.isArray(store.automationRecipes) ? store.automationRecipes.map(normalizeAutomationRecipe) : [];
   store.automationRuns = Array.isArray(store.automationRuns) ? store.automationRuns.map(normalizeAutomationRun) : [];
   store.earnOptimizerRuns = Array.isArray(store.earnOptimizerRuns)

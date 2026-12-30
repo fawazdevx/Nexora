@@ -12,6 +12,7 @@ import {timeAgo} from "@/lib/time";
 import {navigateTo} from "@/lib/router";
 import {listServiceContactHref} from "@/lib/data";
 import {useAppSnapshot} from "@/hooks/useAppSnapshot";
+import {PlanSubscriptionCard} from "@/components/PlanSubscriptionCard";
 
 type Snapshot = NonNullable<ReturnType<typeof useAppSnapshot>["data"]>;
 type Service = Snapshot["services"][number];
@@ -60,6 +61,7 @@ export default function DeveloperDashboardPage() {
   const [range, setRange] = useState("30d");
   const [serviceFilter, setServiceFilter] = useState<string | null>(null);
   const operator = address ?? "";
+  const snapshot = useAppSnapshot();
 
   async function load() {
     if (!operator) {
@@ -165,6 +167,10 @@ export default function DeveloperDashboardPage() {
 	        <StatMetric variant="panel" icon={Code2} label="Hosted usage" value={dashboard?.summary.hostedFacilitatorUsageCount ?? 0} loading={loading} />
 	        <StatMetric variant="panel" icon={Play} label="Facilitator volume" value={dashboard?.summary.hostedFacilitatorVolumeUsdc ?? 0} prefix="$" decimals={2} loading={loading} />
 	      </section>
+
+      <div id="plan" className="scroll-mt-24">
+        <PlanSubscriptionCard planId="developer_analytics" subscriptions={snapshot.data?.subscriptions ?? []} onActivated={async () => { await snapshot.refetch(); await load(); }} />
+      </div>
 
       <section className="panel relative overflow-hidden">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(110,231,183,0.12),transparent_38%)]" />
