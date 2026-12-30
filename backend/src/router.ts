@@ -1,4 +1,5 @@
 import {config} from "./config.js";
+import {platformStats, recordSwap, type SwapTransaction} from "./stats/platform.js";
 import {createPublicClient, formatUnits, http, isAddress, pad, parseAbi, zeroAddress, type Hex} from "viem";
 import {authorizeX402, paymentRequired, PolicyBlockedError, settleX402} from "./x402/facilitator.js";
 import {addMissingAgentChainWallets, createAgentWallet, ensureCircleAgentPolicyRegistration, refreshPendingCircleWallets, submitAgentX402Settlement, updateAgentPolicy, upsertExternalPolicyWallet} from "./circle/agent-wallets.js";
@@ -36,6 +37,7 @@ import {
   issueAuthNonce,
   nonNegativeUsdcAmount,
   optionalBps,
+  optionalBoolean,
   optionalChainId,
   optionalLimitedString,
   optionalTxHash,
@@ -393,7 +395,8 @@ export async function handleAppRequest(req: AppRequest): Promise<AppResponse> {
         contractAllowlist: addressArray(body.contractAllowlist, "contractAllowlist"),
         recipientAllowlist: addressArray(body.recipientAllowlist, "recipientAllowlist"),
         policyV2: optionalPolicyV2(body.policyV2),
-        txHash: optionalTxHash(body.txHash)
+        txHash: optionalTxHash(body.txHash),
+        active: optionalBoolean(body.active, "active")
       }));
     }
 
@@ -1027,6 +1030,22 @@ export async function handleAppRequest(req: AppRequest): Promise<AppResponse> {
 
     if (req.method === "GET" && path.startsWith("/api/developers/") && path.endsWith("/dashboard")) {
       return ok(await developerDashboard(decodeURIComponent(path.split("/")[3] ?? "")));
+    }
+
+    // Public platform totals for /stats: counts and volumes only, no addresses.
+    if (req.method === "GET" && path === "/api/stats") {
+      return ok(platformStats(await readStore()));
+    }
+
+    // The Swap page reports each swap; it counts only once it is verified onchain.
+    if (req.method === "POST" && path === "/api/swaps") {
+      const wallet = requiredAddress(body.wallet, "wallet");
+      assertTokenAddress(auth, wallet, "wallet");
+      const txHash = String(body.txHash ?? "");
+      if (!/^0x[0-9a-fA-F]{64}$/.test(txHash)) throw new Error("txHash must be a 32-byte transaction hash");
+      // Read the chain before taking the store lock, so a slow RPC doesn't hold up writes.
+      const tx = await readSwapTransaction(txHash as `0x${string}`);
+      return ok(await updateStore((store) => recordSwap(store, {txHash, wallet}, async () => tx)));
     }
 
     if (req.method === "GET" && path === "/api/revenue") {
@@ -2570,6 +2589,20 @@ function parseErc20TransferLog(log: {topics: readonly `0x${string}`[]; data: `0x
 function topicAddress(topic?: `0x${string}`) {
   if (!topic || topic.length !== 66) throw new Error("invalid indexed address");
   return `0x${topic.slice(26)}`;
+}
+
+async function readSwapTransaction(hash: `0x${string}`): Promise<SwapTransaction> {
+  const client = arcPublicClient();
+  // The page reports right after sending, so wait briefly for the block.
+  const receipt = await client.waitForTransactionReceipt({hash, timeout: 60_000});
+  const block = await client.getBlock({blockNumber: receipt.blockNumber});
+  return {
+    status: receipt.status === "success" ? "success" : "reverted",
+    from: receipt.from,
+    to: receipt.to,
+    blockTimestamp: Number(block.timestamp),
+    logs: receipt.logs.map((log) => ({address: log.address, topics: log.topics, data: log.data}))
+  };
 }
 
 function arcPublicClient() {

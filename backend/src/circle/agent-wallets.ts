@@ -389,8 +389,10 @@ export async function addMissingAgentChainWallets(input: {agentId: string; opera
   return {agentId: agent.id, added, failed, chainWallets: result.chainWallets};
 }
 
-export async function updateAgentPolicy(agentId: string, input: AgentPolicyInput & {txHash?: string | null}) {
-  await assertPremiumPolicyAccess(input.operatorAddress, input.policyV2);
+/** `active: false` pauses the agent; leaving it out keeps the old behaviour of activating on save. */
+export async function updateAgentPolicy(agentId: string, input: AgentPolicyInput & {txHash?: string | null; active?: boolean}) {
+  // Pausing only takes spending power away, so a lapsed plan must never block it.
+  if (input.active !== false) await assertPremiumPolicyAccess(input.operatorAddress, input.policyV2);
   const result = await updateStore((store) => {
     const agent = store.agents.find((item) => isVisibleAgent(item) && (item.id === agentId || item.address?.toLowerCase() === agentId.toLowerCase()));
     if (!agent && agentId !== "local") throw new Error("agent wallet not found");
@@ -399,19 +401,21 @@ export async function updateAgentPolicy(agentId: string, input: AgentPolicyInput
       if (agent.operatorAddress.toLowerCase() !== input.operatorAddress.toLowerCase()) {
         throw new Error("agent operator wallet required");
       }
+      // A pause or resume that leaves the limits as they are keeps the onchain record of them.
+      const statusOnly = input.active !== undefined && !input.txHash && samePolicyLimits(agent.policy, input);
       agent.policy = {
         dailyLimitUsdc: input.dailyLimitUsdc,
         transactionCapUsdc: input.transactionCapUsdc,
         contractAllowlist: input.contractAllowlist,
         recipientAllowlist: input.recipientAllowlist,
-        active: true,
-        txHash: legacyPolicyTxHash(agent.policy, input),
-        deployments: updatedPolicyDeployments(agent.policy, input),
+        active: input.active ?? true,
+        txHash: statusOnly ? agent.policy.txHash ?? null : legacyPolicyTxHash(agent.policy, input),
+        deployments: statusOnly ? agent.policy.deployments ?? [] : updatedPolicyDeployments(agent.policy, input),
         v2: normalizePolicyV2(input.policyV2)
       };
       notification = pushNotification(store, {
         operatorAddress: agent.operatorAddress,
-        title: "Policy updated",
+        title: input.active === false ? "Agent paused" : "Policy updated",
         detail: `${input.dailyLimitUsdc} daily / ${input.transactionCapUsdc} per transaction`,
         kind: "policy",
         txHash: input.txHash ?? null
@@ -1137,6 +1141,15 @@ function updatedPolicyDeployments(policy: AgentPolicy, input: AgentPolicyInput &
       updatedAt: new Date().toISOString()
     }
   ];
+}
+
+function samePolicyLimits(policy: AgentPolicy, input: AgentPolicyInput) {
+  const list = (items: string[] | undefined) => JSON.stringify((items ?? []).map((item) => item.toLowerCase()).sort());
+  return Number(policy.dailyLimitUsdc) === Number(input.dailyLimitUsdc)
+    && Number(policy.transactionCapUsdc) === Number(input.transactionCapUsdc)
+    && list(policy.contractAllowlist) === list(input.contractAllowlist)
+    && list(policy.recipientAllowlist) === list(input.recipientAllowlist)
+    && JSON.stringify(normalizePolicyV2(policy.v2) ?? null) === JSON.stringify(normalizePolicyV2(input.policyV2) ?? null);
 }
 
 function legacyPolicyTxHash(policy: AgentPolicy, input: AgentPolicyInput & {txHash?: string | null}) {
